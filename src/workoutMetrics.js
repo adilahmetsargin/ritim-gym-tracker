@@ -68,3 +68,28 @@ export function groupWorkoutEntries(entries) {
     .sort((a,b)=>b.date.localeCompare(a.date) || b.created-a.created)
     .map(group=>({...group,entries:group.entries.sort((a,b)=>a.created-b.created)}));
 }
+
+export const defaultWeightIncrease=2.5;
+
+export function suggestWeightIncrease(previous, target) {
+  if(!target || !Number.isInteger(target.sets) || target.sets<1 || !Number.isInteger(target.reps) || target.reps<1) return null;
+  const increase=target.increase ?? defaultWeightIncrease;
+  if(!Number.isFinite(increase) || increase<=0) return null;
+
+  // The caller supplies entries for this exercise, newest first.
+  const workouts=new Map();
+  for(const entry of previous) {
+    const key=entry.sessionId ? 'session:'+entry.sessionId : 'day:'+entry.date;
+    if(!workouts.has(key)) workouts.set(key,entry);
+    if(workouts.size===2) break;
+  }
+  if(workouts.size<2) return null;
+  const [latest,earlier]=workouts.values();
+  const weight=latest.sets[0]?.kg;
+  if(!Number.isFinite(weight) || weight<=0) return null;
+  const meetsTarget=entry=>entry.sets.length>=target.sets &&
+    entry.sets.every(set=>set.kg===weight && set.reps>=target.reps);
+  if(!meetsTarget(latest) || !meetsTarget(earlier)) return null;
+
+  return Math.round((weight+increase)*1000)/1000;
+}

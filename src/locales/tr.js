@@ -358,6 +358,12 @@ export default {
   "programs.weightKg": "ağırlık (kg)",
   "programs.workoutComplete": "Antrenman tamamlandı",
   "programs.youReachedYourWeeklyWorkoutGoal": "Haftalık antrenman hedefine ulaştın!",
+  "progression.apply": "Uygula",
+  "progression.increment": "Önerilen artış (kg)",
+  "progression.incrementHint": "Boş bırakırsan {weight} kg. Öneriyi kapatmak için 0 yaz.",
+  "progression.keepWeight": "Ağırlığı koru",
+  "progression.targetMetTwice": "Aynı ağırlıkla set ve tekrar hedefini iki antrenman üst üste tamamladın.",
+  "progression.tryWeight": "{weight} kg denemek ister misin?",
   "templates.fullBody": "Full Body",
   "templates.the15DeadliftIsOne": "Deadlift 1×5, squat sonrası toplam yükü sınırlayan tek çalışma setidir. Isınma setleri buna dahil değildir."
 };

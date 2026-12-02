@@ -358,6 +358,12 @@ export default {
   "programs.weightKg": "weight (kg)",
   "programs.workoutComplete": "Workout complete",
   "programs.youReachedYourWeeklyWorkoutGoal": "You reached your weekly workout goal!",
+  "progression.apply": "Apply",
+  "progression.increment": "Suggested increase (kg)",
+  "progression.incrementHint": "Leave blank for {weight} kg. Enter 0 to turn off suggestions.",
+  "progression.keepWeight": "Keep current weight",
+  "progression.targetMetTwice": "You met your set and rep targets at the same weight in two workouts in a row.",
+  "progression.tryWeight": "Want to try {weight} kg?",
   "templates.fullBody": "Full Body",
   "templates.the15DeadliftIsOne": "The 1×5 deadlift is one working set to limit fatigue after squats. Warm-up sets are separate."
 };

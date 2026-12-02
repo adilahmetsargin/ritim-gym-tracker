@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react';
-import {bestSet,completedEntries,mostRecentExerciseNote,repeatableSet} from './workoutMetrics.js';
+import {bestSet,completedEntries,defaultWeightIncrease,mostRecentExerciseNote,repeatableSet,suggestWeightIncrease} from './workoutMetrics.js';
 import {programTemplates} from './programTemplates.js';
 import {FormTips} from './FormTips.jsx';
 import {ExerciseNoteInput,PreviousExerciseNote} from './ExerciseNote.jsx';
@@ -21,7 +21,7 @@ export function makeSession(program, logs, date, keyFor, dayIndex=0) {
         reps:target.reps,
         done:false,
       })) : last ? last.sets.map(set=>({...set,done:false})) : Array.from({length:3},blank);
-      return {name,sets,previousNote:mostRecentExerciseNote(previous)};
+      return {name,sets,previousNote:mostRecentExerciseNote(previous),suggestedWeight:suggestWeightIncrease(previous,target)};
     }),
   };
 }
@@ -32,7 +32,8 @@ function ProgramForm({labels, program, options, keyFor, onSave, onClose, dayEdit
     name,
     sets:program.targets?.[index]?.sets ?? '',
     reps:program.targets?.[index]?.reps ?? '',
-  })) || [{name:'',sets:'',reps:''}]);
+    increase:program.targets?.[index]?.increase ?? '',
+  })) || [{name:'',sets:'',reps:'',increase:''}]);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const customOptions=options.filter(name=>!moves.some(move=>move.name===name));
@@ -46,7 +47,11 @@ function ProgramForm({labels, program, options, keyFor, onSave, onClose, dayEdit
     const title=String(values.get('title')).trim();
     const exercises=moves.map(move=>move.name.trim());
     if(moves.some(move=>Boolean(move.sets)!==Boolean(move.reps))) return setError(t('programs.forEachExerciseFillInBoth'));
-    const targets=moves.map(move=>move.sets ? {sets:Number(move.sets),reps:Number(move.reps)} : null);
+    const targets=moves.map(move=>move.sets ? {
+      sets:Number(move.sets),
+      reps:Number(move.reps),
+      increase:move.increase==='' ? defaultWeightIncrease : Number(move.increase),
+    } : null);
     if(!title || exercises.some(name=>!name)) return setError(t('programs.enterANameForTheProgram'));
     if(new Set(exercises.map(keyFor)).size!==exercises.length) return setError(t('programs.addEachExerciseToTheProgram'));
     setBusy(true);
@@ -72,8 +77,14 @@ function ProgramForm({labels, program, options, keyFor, onSave, onClose, dayEdit
           <label>{t('programs.sets')}<input type="number" min="1" max="50" step="1" inputMode="numeric" placeholder="–" value={move.sets} onChange={event=>changeMove(index,'sets',event.target.value)}/></label>
           <label>{t('common.reps')}<input type="number" min="1" step="1" inputMode="numeric" placeholder="–" value={move.reps} onChange={event=>changeMove(index,'reps',event.target.value)}/></label>
         </div>
+        {!!move.sets && !!move.reps && <label className="weight-increase-field">
+          {t('progression.increment')}
+          <input type="number" min="0" step="0.01" inputMode="decimal" value={move.increase}
+            placeholder={labels.number(defaultWeightIncrease)} onChange={event=>changeMove(index,'increase',event.target.value)}/>
+          <small>{t('progression.incrementHint',{weight:labels.number(defaultWeightIncrease)})}</small>
+        </label>}
       </div>)}
-      <button className="plain" type="button" disabled={moves.length>=20} onClick={()=>setMoves(current=>[...current,{name:'',sets:'',reps:''}])}>{t('common.addExercise')}</button>
+      <button className="plain" type="button" disabled={moves.length>=20} onClick={()=>setMoves(current=>[...current,{name:'',sets:'',reps:'',increase:''}])}>{t('common.addExercise')}</button>
     </fieldset>
     <label>{t('programs.restBetweenSets')}
       <select name="rest" defaultValue={program?.rest ?? 90}>
@@ -201,11 +212,21 @@ export function ActiveWorkout({labels, session, onChange, onFinish, onCancel, on
   const {t}=labels;
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
-  function update(exerciseIndex, transform, other={}) {
-    onChange({...session,...other,exercises:session.exercises.map((exercise,i)=>i===exerciseIndex ? {...exercise,sets:transform(exercise.sets)} : exercise)});
+  function updateExercise(index, transform, sessionChanges={}) {
+    onChange({...session,...sessionChanges,exercises:session.exercises.map((exercise,i)=>i===index ? transform(exercise) : exercise)});
+  }
+  function update(index, transform, sessionChanges) {
+    updateExercise(index,exercise=>({...exercise,sets:transform(exercise.sets)}),sessionChanges);
+  }
+  function respondToSuggestion(index, apply) {
+    updateExercise(index,exercise=>({
+      ...exercise,
+      suggestedWeight:null,
+      sets:apply ? exercise.sets.map(set=>({...set,kg:exercise.suggestedWeight})) : exercise.sets,
+    }));
   }
   function updateNote(index,note) {
-    onChange({...session,exercises:session.exercises.map((exercise,i)=>i===index ? {...exercise,note} : exercise)});
+    updateExercise(index,exercise=>({...exercise,note}));
   }
   function repeatSet(index, repeat) {
     setError('');
@@ -224,6 +245,14 @@ export function ActiveWorkout({labels, session, onChange, onFinish, onCancel, on
       <h2>{exercise.name}</h2>
       <FormTips name={exercise.name} t={t} onDetails={onExerciseDetails}/>
       <PreviousExerciseNote note={exercise.previousNote} t={t}/>
+      {Number.isFinite(exercise.suggestedWeight) && !exercise.sets.some(set=>set.done) && <div className="weight-suggestion">
+        <p><strong>{t('progression.tryWeight',{weight:labels.number(exercise.suggestedWeight)})}</strong></p>
+        <p className="muted">{t('progression.targetMetTwice')}</p>
+        <div className="actions">
+          <button className="primary" disabled={busy} onClick={()=>respondToSuggestion(i,true)}>{t('progression.apply')}</button>
+          <button className="plain" disabled={busy} onClick={()=>respondToSuggestion(i,false)}>{t('progression.keepWeight')}</button>
+        </div>
+      </div>}
       {exercise.sets.map((set,j)=><div className="set workout-set" key={j}>
         <span>{j+1}</span>
         <input aria-label={exercise.name+' '+t('programs.weightKg')+' '+(j+1)} type="number" min="0" step="any" inputMode="decimal" placeholder="kg" value={set.kg} disabled={set.done || busy} onChange={e=>update(i,sets=>sets.map((entry,k)=>k===j?{...entry,kg:e.target.value}:entry))}/>

@@ -96,3 +96,6 @@ textarea:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 .exercise-note-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .workout-moves .previous-note{margin-bottom:12px}
 .workout-moves .exercise-note-input{margin-top:12px}
+.weight-increase-field{margin-top:10px}
+.weight-suggestion{padding:12px;margin-bottom:12px;border:1px solid var(--highlight-line);border-radius:10px;background:var(--subtle)}
+.weight-suggestion p{margin-bottom:8px}
