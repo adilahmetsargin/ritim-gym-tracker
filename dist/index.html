@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#12111a">
+<title>Ritim · Günlük takip</title>
+<style>
+:root{color-scheme:dark;--bg:#12111a;--card:#1c1b27;--line:#343144;--ink:#f6f3ff;--muted:#b5afc6;--accent:#cbbaff;font-family:Inter,system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #d1baff;outline-offset:3px}button{color:inherit}header{border-bottom:1px solid var(--line)}.bar,main{max-width:1040px;margin:auto;padding-inline:24px}.bar{height:76px;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-size:24px;font-weight:850;letter-spacing:-1px;display:flex;align-items:center;gap:10px}.logo{background:var(--accent);color:#211734;border-radius:10px;width:34px;height:34px;display:grid;place-items:center;font-size:23px}nav{display:flex;gap:5px}.plain,.tab,.plus,.primary{border:1px solid var(--line);background:#272436;border-radius:11px;padding:10px 14px;min-height:44px}.tab{background:none;border-color:transparent;color:var(--muted);font-weight:650}.tab[aria-current=true]{color:var(--accent);background:#29233b}.plain{font-size:14px}.primary{background:var(--accent);color:#211734;border-color:transparent;font-weight:800}.export{display:flex;align-items:center;gap:7px}main{padding-top:36px;padding-bottom:64px}.date{color:var(--accent);font-weight:750;font-size:14px;margin:0 0 8px}h1,h2,h3,p{margin-top:0}h1{font-size:clamp(34px,6vw,56px);letter-spacing:-.065em;line-height:1;margin-bottom:12px}h2{font-size:24px;letter-spacing:-.035em;margin-bottom:15px}h3{font-size:19px;letter-spacing:-.025em;margin-bottom:4px}.muted,small{color:var(--muted)}.hero{margin:25px 0 30px;background:#cbbaff;color:#211734;border-radius:23px;padding:25px 28px;position:relative;overflow:hidden;isolation:isolate;min-height:189px}.hero::before{content:'';position:absolute;width:410px;height:410px;right:-106px;top:-106px;background:repeating-radial-gradient(ellipse at center,#6947ac 0 2px,transparent 3px 17px);transform:rotate(-25deg) scaleX(.74);opacity:.57;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 55%)}.hero h2{font-size:34px;margin:6px 0}.hero p{margin-bottom:16px;font-weight:550}.hero .primary{background:#261b3a;color:white}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.card,.entry,.panel{background:var(--card);border:1px solid var(--line);border-radius:16px}.card{padding:14px;display:flex;align-items:center;gap:12px;min-height:85px}.card p{margin:0;font-size:14px}.icon{width:43px;height:43px;flex:none;background:var(--tone);color:var(--icon);display:grid;place-items:center;border-radius:12px}.icon svg,.export svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.plus{margin-left:auto;color:var(--accent);padding:0;width:43px;flex:none;font-size:23px}.section{margin-top:29px}.entry{padding:14px 16px;margin-bottom:8px;display:flex;align-items:center;gap:12px}.entry .info{flex:1;min-width:0;overflow-wrap:anywhere}.entry p{margin:4px 0 0;font-size:14px}.entry time{font-size:14px;color:var(--muted)}.panel{padding:18px}.panel p:last-child{margin-bottom:0}.filters,.actions,.range{display:flex;gap:9px;flex-wrap:wrap;align-items:end;margin-bottom:15px}.range{gap:5px}.range span{flex:1;min-width:36px;text-align:center;background:#252233;padding:8px 5px;border-radius:8px;font-size:14px}.range .done{background:var(--accent);color:#211734}dialog{width:min(540px,calc(100% - 24px));max-height:calc(100dvh - 30px);padding:22px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);overflow:auto}dialog::backdrop{background:#08060dc9}form{display:grid;gap:14px}.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.dialog-head h2{margin:0}label{display:grid;gap:5px;color:var(--muted);font-size:14px;font-weight:650}input,select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#14131e;color:var(--ink);font-size:16px}fieldset{padding:0;border:0;margin:0;min-width:0}legend{font-size:14px;color:var(--muted);padding:0;margin-bottom:7px}.set{display:grid;grid-template-columns:25px minmax(0,1fr) minmax(0,1fr) 44px;gap:7px;align-items:center;margin-bottom:7px}.set span{color:var(--muted)}.submit{width:100%}.split{display:grid;grid-template-columns:1fr 1fr;gap:10px}.previous{font-size:14px;margin:0;color:var(--accent)}.actions{margin:0}.error{color:#ffb6bf;margin:0}#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#e7dcff;color:#221933;border-radius:12px;padding:11px 18px;z-index:3;max-width:90vw;text-align:center}#toast:empty{display:none}@media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){.bar,main{padding-inline:15px}.bar{height:65px}.brand{font-size:21px}.tab{padding:9px}.export span{display:none}.export{padding:10px}.grid{grid-template-columns:1fr;gap:8px}main{padding-top:25px}.hero{padding:21px 19px;margin:20px 0 24px}.hero::before{right:-201px}.card{min-height:72px}.entry{flex-wrap:wrap}.entry time{margin-left:auto}}
+</style>
+</head>
+<body>
+<header><div class="bar"><div class="brand"><span class="logo" aria-hidden="true">∿</span>Ritim</div><nav aria-label="Ana menü"><button class="tab" id="todayTab">Bugün</button><button class="tab" id="historyTab">Geçmiş</button></nav><button class="plain export" id="export" aria-label="Excel için CSV indir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>CSV indir</span></button></div></header>
+<main id="main"></main>
+<dialog id="editor"><form id="form"></form></dialog>
+<div id="toast" role="status"></div>
+<script>
+'use strict';
+const categories = {
+ gym: {name:'Gym', sub:'Hareket, set, ağırlık, tekrar', color:'#33274c', ink:'#d3bbff', path:'M6 7v10m-3-8v6m15-8v10m3-8v6M6 12h12'},
+ book: {name:'Kitap', sub:'Sayfa ve okuma süresi', color:'#243d35', ink:'#90e6bd', path:'M12 5v15M3 4c4 0 6 0 9 2 3-2 5-2 9-2v14c-4 0-6 0-9 2-3-2-5-2-9-2z'},
+ run: {name:'Yürüyüş / Koşu', sub:'Mesafe, süre ve tempo', color:'#453326', ink:'#ffc48e', path:'m2 13 5-1 4-6 4 2 4 7 3 1v4H8l-6-3zM12 10l3-1m-1 4 3-1'},
+ water: {name:'Su', sub:'Günlük su takibi', color:'#24364e', ink:'#9cc7ff', path:'M12 3c2 4 6 7 6 11a6 6 0 0 1-12 0c0-4 4-7 6-11zm-3 12c0 1 1 2 2 2'},
+ habit: {name:'Kendi alışkanlığın', sub:'Günlük tamamlandı kaydı', color:'#482c3d', ink:'#ffaed6', path:'M12 3l2.8 5.9 6.5.9-4.7 4.6 1.1 6.5-5.7-3.1-5.7 3.1 1.1-6.5-4.7-4.6 6.5-.9z'}
+};
+const key = 'ritim.logs.v1';
+const $ = selector => document.querySelector(selector);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const day = (date = new Date()) => [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+const dateLabel = (value, options) => new Date(value+'T12:00:00').toLocaleDateString('tr-TR', options);
+const number = value => Number(value).toLocaleString('tr-TR');
+const normalize = value => value.trim().toLocaleLowerCase('tr');
+let logs = [];
+let storageError = false;
+try { logs = JSON.parse(localStorage.getItem(key) || '[]'); if (!Array.isArray(logs)) throw Error(); }
+catch { storageError = true; logs = []; }
+let view = 'today', category = 'all', month = day().slice(0,7), query = '';
+let toastTimer;
+const editor = $('#editor'), form = $('#form');
+function notify(message) {
+ $('#toast').textContent = message;
+ clearTimeout(toastTimer);
+ toastTimer = setTimeout(() => $('#toast').textContent = '', 3500);
+}
+function save(next) {
+ if (storageError) throw Error('Tarayıcıdaki kayıtlar açılamadı. Mevcut verinin üzerine yazılmadı.');
+ try { localStorage.setItem(key, JSON.stringify(next)); }
+ catch { throw Error('Kayıt saklanamadı. Tarayıcı depolama ayarlarını kontrol et.'); }
+ logs = next;
+}
+function icon(type) {
+ const c = categories[type];
+ return `<span class="icon" style="--tone:${c.color};--icon:${c.ink}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${c.path}"/></svg></span>`;
+}
+function sorted(items) {
+ return [...items].sort((a,b) => b.date.localeCompare(a.date) || b.created-a.created);
+}
+const setsText = sets => sets.map(set => `${number(set.kg)} kg × ${set.reps}`).join(' · ');
+function pace(item) {
+ const seconds = Math.round(item.minutes * 60 / item.km);
+ return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')} dk/km`;
+}
+function details(item) {
+ switch (item.type) {
+ case 'gym': return setsText(item.sets);
+ case 'book': return [item.pages && `${item.pages} sayfa`,item.minutes && `${item.minutes} dk`,item.endPage && `Son sayfa ${item.endPage}`].filter(Boolean).join(' · ');
+ case 'run': return `${number(item.km)} km · ${number(item.minutes)} dk · ${pace(item)}`;
+ case 'water': return `${number(item.ml)} ml`;
+ case 'habit': return 'Tamamlandı';
+ }
+}
+function entries(items) {
+ if (!items.length) return '<div class="panel"><p class="muted">Bu seçimde henüz kayıt yok.</p></div>';
+ return sorted(items).map(item => `<article class="entry">${icon(item.type)}<div class="info"><strong>${esc(item.name || categories[item.type].name)}</strong><p class="muted">${esc(details(item))}</p></div><time datetime="${esc(item.date)}">${dateLabel(item.date,{day:'numeric',month:'short'})}</time><button class="plain" data-edit="${esc(item.id)}">Düzenle</button></article>`).join('');
+}
+function week() {
+ const start = new Date(); start.setDate(start.getDate() - (start.getDay()+6)%7);
+ return Array.from({length:7},(_,i) => { const date = new Date(start); date.setDate(start.getDate()+i); return day(date); });
+}
+function today() {
+ const current = day(), items = logs.filter(item => item.date === current);
+ const water = items.filter(item => item.type === 'water').reduce((sum,item) => sum+item.ml,0);
+ const latestGym = sorted(logs.filter(item => item.type === 'gym'))[0];
+ return `<p class="date">${dateLabel(current,{weekday:'long',day:'numeric',month:'long'})}</p>
+ <h1>Bugünkü ritmin</h1>
+ <p class="muted">${items.length ? `Bugün ${items.length} kayıt ekledin.` : 'Bugün yaptıklarını tek yerden takip et.'}</p>
+ <section class="hero"><strong>ANTRENMAN</strong><h2>Gym günlüğü</h2><p>${latestGym ? `Son hareketin · ${esc(latestGym.name)}` : 'Hareketlerini ve setlerini kaydet.'}</p><button class="primary" data-add="gym">+ Hareket ekle</button></section>
+ <section><h2>Kategoriler</h2><div class="grid">${Object.entries(categories).map(([type,c]) => `<article class="card">${icon(type)}<div><h3>${c.name}</h3><p class="muted">${type==='water' && water ? `${number(water)} / 2.000 ml bugün` : c.sub}</p></div><button class="plus" aria-label="${c.name} kaydı ekle" data-add="${type}">+</button></article>`).join('')}</div></section>
+ <section class="section"><h2>Bugünkü kayıtlar</h2>${entries(items)}</section>`;
+}
+function summary() {
+ const items = logs.filter(item => week().includes(item.date) && item.type === category);
+ if (category === 'gym' && query) {
+  const matching = sorted(logs.filter(item => item.type === 'gym' && normalize(item.name) === normalize(query)));
+  if (matching.length) return `<p>En yüksek ağırlık <strong>${number(Math.max(...matching.flatMap(item => item.sets.map(set => set.kg))))} kg</strong> · ${matching.length} kayıt</p>`;
+ }
+ if (category==='run') return `<p>Bu hafta <strong>${number(items.reduce((sum,item)=>sum+item.km,0))} km</strong></p>`;
+ if (category==='book') return `<p>Bu hafta <strong>${items.reduce((sum,item)=>sum+item.pages,0)} sayfa</strong> · ${items.reduce((sum,item)=>sum+item.minutes,0)} dk</p>`;
+ if (category==='habit') {
+  const names = [...new Set(logs.filter(item=>item.type==='habit').map(item=>item.name))].filter(name=>normalize(name).includes(normalize(query)));
+  return names.map(name=>`<div><strong>${esc(name)} · Bu hafta</strong><div class="range">${week().map(date=>{const done=items.some(item=>item.date===date && item.name===name);return `<span class="${done?'done':''}" aria-label="${dateLabel(date,{weekday:'long'})}, ${done?'tamamlandı':'kayıt yok'}">${dateLabel(date,{weekday:'short'})}${done?' ✓':''}</span>`;}).join('')}</div></div>`).join('');
+ }
+ return '';
+}
+function history() {
+ return `<h1>Geçmiş</h1><p class="muted">Kayıtlarını kategoriye ve aya göre incele.</p>
+ <div class="filters"><label>Kategori<select id="filter"><option value="all">Tümü</option>${Object.entries(categories).map(([type,c])=>`<option value="${type}" ${category===type?'selected':''}>${c.name}</option>`).join('')}</select></label>
+ <label>Ay<select id="month"><option value="">Tüm aylar</option>${[...new Set([day().slice(0,7),...logs.map(item=>item.date.slice(0,7))])].sort().reverse().map(value=>`<option value="${value}" ${month===value?'selected':''}>${dateLabel(value+'-01',{month:'long',year:'numeric'})}</option>`).join('')}</select></label>
+ <label>Ara<input id="search" type="search" value="${esc(query)}" placeholder="Hareket veya kayıt adı"></label></div><div id="results"></div>`;
+}
+function results() {
+ const items = logs.filter(item => (category==='all' || category===item.type) && (!month || item.date.startsWith(month)) && normalize(item.name || categories[item.type].name).includes(normalize(query)));
+ $('#results').innerHTML = summary()+entries(items);
+}
+function render() {
+ $('#todayTab').setAttribute('aria-current',String(view==='today'));
+ $('#historyTab').setAttribute('aria-current',String(view==='history'));
+ $('#main').innerHTML = (storageError ? '<p class="error">Tarayıcıdaki kayıtlar açılamadı.</p>' : '')+(view==='today' ? today() : history());
+ if (view==='history') results();
+}
+function field(label,name,value='',attrs='') {
+ return `<label>${label}<input name="${name}" value="${esc(value)}" ${attrs}></label>`;
+}
+function row(set = {}) {
+ return `<div class="set"><span></span><input name="kg" aria-label="Ağırlık (kg)" placeholder="kg" type="number" min="0" step="any" inputmode="decimal" value="${esc(set.kg)}" required><input name="reps" aria-label="Tekrar" placeholder="Tekrar" type="number" min="1" step="1" inputmode="numeric" value="${esc(set.reps)}" required><button type="button" class="plain remove-set" aria-label="Seti kaldır">×</button></div>`;
+}
+function setRows(sets) {
+ $('#sets').innerHTML = sets.map(row).join('');
+ setNumbers();
+}
+function setNumbers() {
+ const rows = [...form.querySelectorAll('.set')];
+ rows.forEach((element,index)=>{element.firstElementChild.textContent=index+1; element.lastElementChild.disabled=rows.length===1;});
+}
+function previous(type,item) {
+ const name = form.elements.namedItem('name')?.value.trim();
+ const date = form.elements.date.value;
+ if (!name || !date) return;
+ return sorted(logs.filter(log=>log.type===type && log.id!==item?.id && log.date<=date && normalize(log.name)===normalize(name)))[0];
+}
+function openEditor(type,item) {
+ const nameLabel = {gym:'Hareket',book:'Kitap adı',habit:'Alışkanlık adı'};
+ const placeholders = {gym:'Örn. Squat',book:'Örn. Kürk Mantolu Madonna',habit:'Örn. Dil pratiği'};
+ const daily = day();
+ const suggestions = [...new Set(logs.filter(log=>log.type===type && log.name).map(log=>log.name))].map(name=>`<option value="${esc(name)}"></option>`).join('');
+ const names = nameLabel[type] ? field(nameLabel[type],'name',item?.name,`required maxlength="120" list="names" placeholder="${placeholders[type]}"`)+`<datalist id="names">${suggestions}</datalist>` : '';
+ const positive = 'type="number" min="1" step="1" inputmode="numeric"';
+ const fields = {
+  gym: '<p class="previous" id="previous" hidden></p><fieldset><legend>Setler</legend><div id="sets"></div></fieldset><div class="actions"><button type="button" class="plain" id="addSet">+ Set ekle</button><button type="button" class="plain" id="copy" hidden>Son setleri kopyala</button></div>',
+  book: `<div class="split">${field('Okunan sayfa','pages',item?.pages || '',positive)}${field('Süre (dk)','minutes',item?.minutes || '',positive)}</div>${field('Kaldığın sayfa (isteğe bağlı)','endPage',item?.endPage || '',positive)}<p class="previous" id="previous" hidden></p>`,
+  run: `<div class="split">${field('Mesafe (km)','km',item?.km,'type="number" min="0.01" step="any" inputmode="decimal" required')}${field('Süre (dk)','minutes',item?.minutes,positive+' required')}</div>`,
+  water: field('Miktar (ml)','ml',item?.ml ?? 250,positive+' required')+'<div class="actions"><button type="button" class="plain" data-ml="250">Bardak · 250 ml</button><button type="button" class="plain" data-ml="500">Şişe · 500 ml</button></div>',
+  habit: '<p class="muted">Kaydedince seçtiğin gün tamamlandı olarak işaretlenir.</p>'
+ };
+ form.innerHTML = `<div class="dialog-head"><h2>${categories[type].name} · ${item?'Düzenle':'Yeni kayıt'}</h2><button class="plain" type="button" id="close" aria-label="Kapat">×</button></div>
+ ${field('Tarih','date',item?.date || daily,`type="date" required max="${daily}"`)}${names}${fields[type]}
+ <p id="error" class="error" role="alert" hidden></p><button class="primary submit">Kaydet</button>${item?'<button type="button" class="plain" id="delete">Kaydı sil</button>':''}`;
+ editor.setAttribute('aria-label',categories[type].name+' kaydı');
+ $('#close').onclick = () => editor.close();
+ const showPrevious = () => {
+  const target = $('#previous');
+  if (!target) return;
+  const last = previous(type,item);
+  target.hidden = !(last && (type==='gym' || last.endPage));
+  if (!target.hidden) target.textContent = type==='gym' ? 'Son kayıt · '+setsText(last.sets) : 'Son kayıtta kaldığın sayfa · '+last.endPage;
+  if (type==='gym') $('#copy').hidden = !last;
+ };
+ form.oninput = showPrevious;
+ if (type==='gym') {
+  setRows(item?.sets || [{}]);
+  $('#addSet').onclick = () => { $('#sets').insertAdjacentHTML('beforeend',row()); setNumbers(); $('#sets').lastElementChild.querySelector('input').focus(); };
+  $('#copy').onclick = () => { const last = previous(type,item); if (last) setRows(last.sets); };
+  $('#sets').onclick = event => { const button=event.target.closest('.remove-set'); if (button && !button.disabled) {button.closest('.set').remove(); setNumbers(); $('#addSet').focus();} };
+ }
+ if (type==='water') form.querySelectorAll('[data-ml]').forEach(button=>button.onclick=()=>{form.elements.ml.value=button.dataset.ml;});
+ const showError = message => { $('#error').hidden=false; $('#error').textContent=message; };
+ if (item) $('#delete').onclick = () => {
+  if (!confirm('Bu kayıt silinsin mi?')) return;
+  try { save(logs.filter(log=>log.id!==item.id)); editor.close(); render(); notify('Kayıt silindi.'); }
+  catch (error) {showError(error.message);}
+ };
+ form.onsubmit = event => {
+  event.preventDefault();
+  const values = new FormData(form);
+  const val = name=>Number(values.get(name));
+  const record = {id:item?.id || (crypto.randomUUID?.() || Date.now()+'-'+Math.random()),created:item?.created || Date.now(),type,date:values.get('date'),name:String(values.get('name')||'').trim()};
+  if (nameLabel[type] && !record.name) return showError('Bir ad gir.');
+  if (type==='gym') record.sets = values.getAll('kg').map((kg,index)=>({kg:Number(kg),reps:Number(values.getAll('reps')[index])}));
+  if (type==='book') {
+   Object.assign(record,{pages:val('pages'),minutes:val('minutes'),endPage:val('endPage')});
+   if (!record.pages && !record.minutes && !record.endPage) return showError('Sayfa veya süre bilgisi gir.');
+  }
+  if (type==='run') Object.assign(record,{km:val('km'),minutes:val('minutes')});
+  if (type==='water') record.ml=val('ml');
+  if (type==='habit' && logs.some(log=>log.type===type && log.id!==record.id && log.date===record.date && normalize(log.name)===normalize(record.name))) return showError('Bu alışkanlık o gün için zaten işaretli.');
+  try { save([...logs.filter(log=>log.id!==record.id),record]); editor.close(); render(); notify('Kayıt kaydedildi.'); }
+  catch (error) {showError(error.message);}
+ };
+ showPrevious();
+ editor.showModal();
+}
+$('#todayTab').onclick = () => {view='today';render();};
+$('#historyTab').onclick = () => {view='history';render();};
+$('#main').addEventListener('click',event=>{
+ const button=event.target.closest('button');
+ if (button?.dataset.add) openEditor(button.dataset.add);
+ if (button?.dataset.edit) {const item=logs.find(log=>log.id===button.dataset.edit);if(item)openEditor(item.type,item);}
+});
+$('#main').addEventListener('change',event=>{
+ if(event.target.id==='filter') category=event.target.value;
+ if(event.target.id==='month') month=event.target.value;
+ if(['filter','month'].includes(event.target.id)) results();
+});
+$('#main').addEventListener('input',event=>{if(event.target.id==='search'){query=event.target.value;results();}});
+$('#export').onclick = () => {
+ const rows=[['Tarih','Kategori','Ad','Set','Ağırlık (kg)','Tekrar','Sayfa','Süre (dk)','Son sayfa','Mesafe (km)','Su (ml)','Tamamlandı']];
+ const decimal=value=>value==null?'':String(value).replace('.',',');
+ sorted(logs).forEach(item=>{
+  const base=[item.date,categories[item.type].name,item.name];
+  if(item.type==='gym') item.sets.forEach((set,i)=>rows.push([...base,i+1,decimal(set.kg),set.reps,'','','','','','']));
+  else rows.push([...base,'','','',item.pages,item.minutes,item.endPage,decimal(item.km),item.ml,item.type==='habit'?'Evet':'']);
+ });
+ const csv=rows.map(row=>row.map(value=>{let cell=String(value??'');if(/^[=+@\-\t\r\n]/.test(cell))cell="'"+cell;return '"'+cell.replaceAll('"','""')+'"';}).join(';')).join('\r\n');
+ const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
+ const link=document.createElement('a');link.href=url;link.download='ritim-'+day()+'.csv';link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+render();
+</script>
+</body>
+</html>
