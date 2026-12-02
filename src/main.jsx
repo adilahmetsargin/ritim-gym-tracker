@@ -31,6 +31,38 @@ const translate = (locale, phrase) => {
 };
 const day = (date = new Date()) => [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
 const normalize = value => value.trim().toLocaleLowerCase('tr');
+const exercises = {
+  squat:'Squat',
+  bench:'Bench Press',
+  deadlift:'Deadlift',
+  row:'Barbell Row',
+  pulldown:'Lat Pulldown',
+  overhead:'Overhead Press',
+  legpress:'Leg Press',
+  legcurl:'Leg Curl',
+  legextension:'Leg Extension',
+  lunge:'Lunge',
+  hipthrust:'Hip Thrust',
+  rdl:'Romanian Deadlift',
+  pullup:'Barfiks|Pull-up',
+  pushup:'Şınav|Push-up',
+  lateral:'Lateral Raise',
+  curl:'Biceps Curl',
+  triceps:'Triceps Pushdown',
+  calf:'Calf Raise',
+};
+function exerciseId(name) {
+  const search = normalize(name);
+  return Object.keys(exercises).find(id=>exercises[id].split('|').some(label=>normalize(label)===search));
+}
+function movementKey(name) {
+  const preset = exerciseId(name);
+  return preset ? 'preset:'+preset : 'custom:'+normalize(name);
+}
+function movementName(item, t) {
+  const preset = item.type==='gym' && exerciseId(item.name || '');
+  return preset ? t(exercises[preset]) : item.name;
+}
 const sorted = items => [...items].sort((a, b) => b.date.localeCompare(a.date) || b.created-a.created);
 function readLogs() {
   try {
@@ -131,7 +163,7 @@ function Entries({items, labels, onEdit}) {
   const {t, date, name} = labels;
   if (!items.length) return <div className="panel"><p className="muted">{t('Bu seçimde henüz kayıt yok.|No entries yet.')}</p></div>;
   return sorted(items).map(item => <article className="entry" key={item.id}>
-    <Icon type={item.type}/><div className="info"><strong>{item.name || name(item.type)}</strong><p className="muted">{details(item, labels)}</p></div>
+    <Icon type={item.type}/><div className="info"><strong>{movementName(item,t) || name(item.type)}</strong><p className="muted">{details(item, labels)}</p></div>
     <time dateTime={item.date}>{date(item.date,{day:'numeric',month:'short'})}</time>
     <button className="plain" onClick={()=>onEdit(item)}>{t('Düzenle|Edit')}</button>
   </article>);
@@ -147,7 +179,7 @@ function Today({logs, labels, onAdd, onEdit, profile}) {
     <h1>{t('Antrenman günlüğün|Your workout log')}</h1>
     <p className="muted">{items.length ? number(items.length)+' '+t(items.length===1?'kayıt bugün eklendi.|entry added today.':'kayıt bugün eklendi.|entries added today.') : t('Bugünkü hareketlerini ve setlerini kaydet.|Log today’s exercises and sets.')}</p>
     <section className="hero"><strong>{t('ANTRENMAN|WORKOUT')}</strong><h2>{t('Gym günlüğü|Gym log')}</h2>
-      <p>{last ? t('Son hareketin|Last exercise')+' · '+last.name : t('Hareketlerini ve setlerini kaydet.|Log your exercises and sets.')}</p>
+      <p>{last ? t('Son hareketin|Last exercise')+' · '+movementName(last,t) : t('Hareketlerini ve setlerini kaydet.|Log your exercises and sets.')}</p>
       <button className="primary" onClick={()=>onAdd('gym')}>{t('+ Hareket ekle|+ Add exercise')}</button>
     </section>
     <Goals logs={logs} labels={labels} profile={profile}/>
@@ -165,10 +197,10 @@ function History({logs, labels, onEdit, filters, setFilters}) {
   const {t, date, number, name} = labels;
   const {category, month, query} = filters;
   const normalized = normalize(query);
-  const items = logs.filter(item=>(category==='all'||category===item.type) && (!month||item.date.startsWith(month)) && normalize(item.name||name(item.type)).includes(normalized));
+  const items = logs.filter(item=>(category==='all'||category===item.type) && (!month||item.date.startsWith(month)) && (normalize(movementName(item,t)||name(item.type)).includes(normalized) || normalize(item.name||'').includes(normalized)));
   const dates = week();
   const weekly = logs.filter(item=>item.type===category && dates.includes(item.date));
-  const gym = (category==='gym' || activeCategories.length===1) && normalized ? logs.filter(item=>item.type==='gym' && normalize(item.name)===normalized) : [];
+  const gym = (category==='gym' || activeCategories.length===1) && normalized ? logs.filter(item=>item.type==='gym' && movementKey(item.name)===movementKey(query)) : [];
   const habits = category==='habit' ? [...new Map(logs.filter(item=>item.type==='habit' && normalize(item.name).includes(normalized)).map(item=>[normalize(item.name),item.name]))] : [];
   return <>
     <h1>{t('Geçmiş|History')}</h1><p className="muted">{t('Antrenman kayıtlarını aya ve hareket adına göre incele.|Browse your workouts by month and exercise.')}</p>
@@ -193,12 +225,22 @@ function Editor({type, item, logs, labels, onClose, onSave, onDelete}) {
   const {t, name} = labels;
   const modal = useRef(null);
   const [entryName, setName] = useState(item?.name || '');
+  const initialExercise = item?.name ? (exerciseId(item.name) ? 'preset:'+exerciseId(item.name) : 'saved:'+item.name) : '';
+  const [exercise, setExercise] = useState(initialExercise);
+  const savedExercises = [...new Map([...sorted(logs), item].filter(log=>log?.type==='gym' && log.name && !exerciseId(log.name))
+    .map(log=>[normalize(log.name),log.name])).values()];
+  function selectExercise(value) {
+    setExercise(value);
+    if (value.startsWith('preset:')) setName(translate('en',exercises[value.slice(7)]));
+    else if (value.startsWith('saved:')) setName(value.slice(6));
+    else setName('');
+  }
   const [date, setDate] = useState(item?.date || day());
   const [templateOverride, setTemplate] = useState(item ? item.template || 'habit' : null);
   const [sets, setSets] = useState(item?.sets || [blankSet()]);
   const [ml, setMl] = useState(item?.ml ?? 250);
   const [error, setError] = useState('');
-  const previous = sorted(logs.filter(log=>log.type===type && log.id!==item?.id && log.date<=date && log.name && entryName.trim() && normalize(log.name)===normalize(entryName)));
+  const previous = sorted(logs.filter(log=>log.type===type && log.id!==item?.id && log.date<=date && log.name && entryName.trim() && ((type==='gym' ? movementKey(log.name) : normalize(log.name))===(type==='gym' ? movementKey(entryName) : normalize(entryName)))));
   const kind = type==='habit' ? templateOverride || previous[0]?.template || 'habit' : type;
   const last = previous[0] && (previous[0].template || previous[0].type)===kind ? previous[0] : previous.find(log=>(log.template || log.type)===kind);
   const nameLabel = {gym:'Hareket|Exercise',book:'Kitap adı|Book title',habit:'Alışkanlık adı|Habit name'};
@@ -233,7 +275,20 @@ function Editor({type, item, logs, labels, onClose, onSave, onDelete}) {
   return <dialog ref={modal} aria-label={name(type)} onClose={onClose}><form onSubmit={submit}>
     <div className="dialog-head"><h2>{name(type)} · {item?t('Düzenle|Edit'):t('Yeni kayıt|New entry')}</h2><button className="plain" type="button" aria-label={t('Kapat|Close')} onClick={()=>modal.current.close()}>×</button></div>
     <label>{t('Tarih|Date')}<input name="date" type="date" required max={day()} defaultValue={date} onInput={e=>setDate(e.target.value)}/></label>
-    {nameLabel[type] && <><label>{t(nameLabel[type])}<input value={entryName} onChange={e=>setName(e.target.value)} required maxLength={120} list="names" placeholder={t(placeholders[type])}/></label>
+    {type==='gym' && <>
+      <label>{t('Hareket|Exercise')}<select required value={exercise} onChange={e=>selectExercise(e.target.value)}>
+        <option value="" disabled>{t('Hareket seç|Choose an exercise')}</option>
+        <optgroup label={t('Temel hareketler|Common exercises')}>
+          {Object.entries(exercises).map(([id,label])=><option key={id} value={'preset:'+id}>{t(label)}</option>)}
+        </optgroup>
+        {!!savedExercises.length && <optgroup label={t('Kendi hareketlerin|Your exercises')}>
+          {savedExercises.map(value=><option key={value} value={'saved:'+value}>{value}</option>)}
+        </optgroup>}
+        <option value="new">{t('+ Yeni hareket ekle|+ Add a new exercise')}</option>
+      </select></label>
+      {exercise==='new' && <label>{t('Yeni hareket adı|New exercise name')}<input autoFocus required maxLength={120} value={entryName} onChange={e=>setName(e.target.value)} placeholder={t('Örn. Face Pull|e.g. Face Pull')}/></label>}
+    </>}
+    {type!=='gym' && nameLabel[type] && <><label>{t(nameLabel[type])}<input value={entryName} onChange={e=>setName(e.target.value)} required maxLength={120} list="names" placeholder={t(placeholders[type])}/></label>
       <datalist id="names">{suggestions.map(value=><option key={value} value={value}/>)}</datalist></>}
     {type==='habit' && <label>{t('Takip şablonu|Tracking template')}<select value={kind} onChange={e=>{setTemplate(e.target.value);setError('');}}>
       <option value="habit">{t('Tamamlandı işareti|Simple check-off')}</option>
