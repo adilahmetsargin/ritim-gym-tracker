@@ -38,6 +38,52 @@ function week() {
     return day(date);
   });
 }
+const waterTarget = 2000;
+const goals = [
+  {type:'gym', title:'Antrenman günleri|Workout days', target:3, unit:'gün|days',
+    measure:items=>new Set(items.map(item=>item.date)).size,
+    praise:'Üç gün antrenman yaptın. Salonda ritmi yakaladın!|Three workout days in the bag. You’re finding your rhythm!'},
+  {type:'book', title:'Okunan sayfalar|Pages read', target:50, unit:'sayfa|pages',
+    measure:items=>items.reduce((sum,item)=>sum+item.pages,0),
+    praise:'Bu hafta 50 sayfa! Birkaç sayfa derken bayağı yol aldın.|50 pages this week! A few pages at a time really added up.'},
+  {type:'run', title:'Yürüyüş / koşu mesafesi|Walking / running distance', target:10, unit:'km',
+    measure:items=>items.reduce((sum,item)=>sum+item.km,0),
+    praise:'Haftalık 10 km tamam! Adım adım topladın.|10 km this week! You made every step count.'},
+  {type:'water', title:'İçilen su|Water intake', target:waterTarget, unit:'ml', daily:true,
+    measure:items=>items.reduce((sum,item)=>sum+item.ml,0),
+    praise:'Bugünkü su hedefine ulaştın. Şişeyi doldurmaya değdi!|You hit today’s water goal. Those refills paid off!'},
+  {type:'habit', title:'Alışkanlık günleri|Habit days', target:3, unit:'gün|days',
+    measure:items=>new Set(items.map(item=>item.date)).size,
+    praise:'Bu hafta üç gün alışkanlığına vakit ayırdın. Helal!|You made time for your habits on three days this week. Nice work!'},
+];
+
+function goalProgress(logs) {
+  const today = day();
+  const dates = week();
+  return goals.map(goal=>{
+    const items = logs.filter(item=>item.type===goal.type &&
+      (goal.daily ? item.date===today : dates.includes(item.date)));
+    return {...goal, value:goal.measure(items)};
+  });
+}
+
+function Goals({logs,labels}) {
+  const {t,number}=labels;
+  return <section className="section">
+    <h2>{t('Hedeflerin|Your goals')}</h2>
+    <div className="goal-grid">{goalProgress(logs).map(goal=>{
+      const done=goal.value>=goal.target;
+      const title=t(goal.title);
+      return <article key={goal.type} className={done?'goal goal-done':'goal'}>
+        <div className="goal-head"><Icon type={goal.type}/><div><h3>{title}</h3><small>{goal.daily?t('Bugün|Today'):t('Bu hafta|This week')}</small></div></div>
+        <progress aria-label={title} max={goal.target} value={Math.min(goal.value,goal.target)}/>
+        <div className="goal-foot"><span>{number(Math.round(goal.value*100)/100)} / {number(goal.target)} {t(goal.unit)}</span>
+          {done && <strong>{t('✓ Tamamlandı|✓ Reached')}</strong>}</div>
+      </article>;
+    })}</div>
+  </section>;
+}
+
 function useLabels(locale) {
   const t = phrase => translate(locale, phrase);
   const format = locale === 'en' ? 'en-US' : 'tr-TR';
@@ -91,11 +137,12 @@ function Today({logs, labels, onAdd, onEdit}) {
     </section>
     <section><h2>{t('Kategoriler|Categories')}</h2><div className="grid">
       {Object.entries(categories).map(([type, [, sub]]) => <article className="card" key={type}>
-        <Icon type={type}/><div><h3>{name(type)}</h3><p className="muted">{type==='water' && water ? number(water)+' / '+number(2000)+' ml '+t('bugün|today') : t(sub)}</p></div>
+        <Icon type={type}/><div><h3>{name(type)}</h3><p className="muted">{type==='water' && water ? number(water)+' / '+number(waterTarget)+' ml '+t('bugün|today') : t(sub)}</p></div>
         <button className="plus" aria-label={t('Kayıt ekle|Add entry')+' · '+name(type)} onClick={()=>onAdd(type)}>+</button>
       </article>)}
     </div></section>
     <section className="section"><h2>{t('Bugünkü kayıtlar|Today’s entries')}</h2><Entries items={items} labels={labels} onEdit={onEdit}/></section>
+    <Goals logs={logs} labels={labels}/>
   </>;
 }
 function History({logs, labels, onEdit, filters, setFilters}) {
@@ -237,7 +284,7 @@ function App() {
   const [view,setView] = useState('today');
   const [filters,setFilters] = useState({category:'all',month:day().slice(0,7),query:''});
   const [editor,setEditor] = useState(null);
-  const [toast,setToast] = useState('');
+  const [toast,setToast] = useState(null);
   const labels = useLabels(locale);
   const {t} = labels;
   useEffect(()=>{
@@ -254,17 +301,20 @@ function App() {
   },[]);
   useEffect(()=>{
     if (!toast) return;
-    const timer=setTimeout(()=>setToast(''),3500);
+    const timer=setTimeout(()=>setToast(null),toast.praise?6500:3500);
     return ()=>clearTimeout(timer);
   },[toast]);
-  function changeLogs(update, message) {
+  function changeLogs(update, message, savedType) {
     const latest = readLogs();
     if (latest.error) throw Error();
     const logs = update(latest.logs);
     localStorage.setItem(storageKey,JSON.stringify(logs));
     setData({logs,error:false});
     setEditor(null);
-    setToast(message);
+    const after = savedType && goalProgress(logs).find(goal=>goal.type===savedType);
+    const before = after && goalProgress(latest.logs).find(goal=>goal.type===savedType);
+    const praise = after && before.value<before.target && after.value>=after.target ? after.praise : null;
+    setToast({message,praise});
   }
   const onEdit = item=>setEditor({type:item.type,item});
   return <>
@@ -285,9 +335,11 @@ function App() {
         <History logs={data.logs} labels={labels} onEdit={onEdit} filters={filters} setFilters={setFilters}/>}
     </main>
     {editor && <Editor {...editor} logs={data.logs} labels={labels} onClose={()=>setEditor(null)}
-      onSave={record=>changeLogs(logs=>[...logs.filter(log=>log.id!==record.id),record],'Kayıt kaydedildi.|Entry saved.')}
+      onSave={record=>changeLogs(logs=>[...logs.filter(log=>log.id!==record.id),record],'Kayıt kaydedildi.|Entry saved.',record.type)}
       onDelete={id=>changeLogs(logs=>logs.filter(log=>log.id!==id),'Kayıt silindi.|Entry deleted.')}/>}
-    <div id="toast" role="status">{t(toast)}</div>
+    <div id="toast" role="status" className={toast?.praise?'celebration':undefined}>
+      {toast && (toast.praise ? <><strong>{t('✦ Hedefe ulaştın!|✦ Goal reached!')}</strong><span>{t(toast.praise)}</span></> : t(toast.message))}
+    </div>
   </>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
