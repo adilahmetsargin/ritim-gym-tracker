@@ -89,3 +89,10 @@ button:disabled{opacity:.55;cursor:default}
 .history-workout-entries li{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:12px 0}
 .history-workout-entries li div{min-width:0;overflow-wrap:anywhere}
 .history-workout-entries p{margin:4px 0 0;font-size:14px}
+textarea{width:100%;min-height:62px;border:1px solid var(--line);border-radius:9px;background:var(--input);color:var(--ink);font:inherit;font-size:16px;padding:8px 10px;resize:vertical}
+textarea:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.previous-note{padding:9px 11px;border-radius:10px;background:var(--subtle);font-size:14px}
+.previous-note p{margin:4px 0 0}
+.exercise-note-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.workout-moves .previous-note{margin-bottom:12px}
+.workout-moves .exercise-note-input{margin-top:12px}

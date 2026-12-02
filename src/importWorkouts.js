@@ -1,3 +1,5 @@
+import {cleanExerciseNote} from './workoutMetrics.js';
+
 function csvRows(text, separator) {
   const rows=[];
   let row=[], value='', quoted=false;
@@ -23,9 +25,11 @@ export async function readWorkoutCsv(file) {
   const separator=text.split(/\r?\n/,1)[0].includes(';')?';':',';
   const [headers,...rows]=csvRows(text,separator);
   if(!headers || !['Tarih','Date'].includes(headers[0]) || headers[3]!=='Set') throw Error('Invalid Ritim CSV');
+  const noteColumn=headers.findIndex(header=>header==='Not' || header==='Note');
   const records=[];
   let record;
-  for(const [date,category,name,set,weight,reps] of rows) {
+  for(const row of rows) {
+    const [date,category,name,set,weight,reps]=row;
     if(category!=='Gym') {record=null;continue;}
     const kg=Number(weight?.replace(',','.'));
     const count=Number(reps);
@@ -33,6 +37,8 @@ export async function readWorkoutCsv(file) {
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date) || !name?.trim() || !weight || !Number.isFinite(kg) || kg<0 || !Number.isInteger(count) || count<1) throw Error('Invalid workout');
     if(setNumber===1) {
       record={type:'gym',date,name:name.replace(/^'(?=[\s]*[=+@-]|[\t\r\n])/,''),created:Date.now()-records.length,sets:[]};
+      const note=cleanExerciseNote(row[noteColumn]?.replace(/^'(?=[\s]*[=+@-]|[\t\r\n])/,''));
+      if(note) record.note=note;
       records.push(record);
     }
     if(!record || record.date!==date || setNumber!==record.sets.length+1) throw Error('Invalid sets');

@@ -20,7 +20,7 @@ export function WorkoutHistory({items, programs, labels, matches, nameFor, onEdi
         <time dateTime={group.date}>{date(group.date,{day:'numeric',month:'short',year:'numeric'})}</time>
       </summary>
       <ul className="history-workout-entries">{group.entries.map(entry=><li key={entry.id}>
-        <div><strong>{nameFor(entry)}</strong><p className="muted">{entry.sets.map(set=>number(set.kg)+' kg × '+number(set.reps)).join(' · ')}</p></div>
+        <div><strong>{nameFor(entry)}</strong><p className="muted">{entry.sets.map(set=>number(set.kg)+' kg × '+number(set.reps)).join(' · ')}</p>{entry.note && <p className="exercise-note-text"><strong>{t('notes.label')}</strong> · {entry.note}</p>}</div>
         <button className="plain" onClick={()=>onEdit(entry)} aria-label={t('common.edit')+' · '+nameFor(entry)}>{t('common.edit')}</button>
       </li>)}</ul>
     </details>;

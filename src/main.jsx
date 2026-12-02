@@ -7,9 +7,10 @@ import {auth,database} from './firebase.js';
 import {SignIn} from './SignIn.jsx';
 import {readWorkoutCsv} from './importWorkouts.js';
 import {ActiveWorkout, makeSession, Progress, Programs, WorkoutSummary} from './Programs.jsx';
-import {nextProgramWorkout,personalRecords} from './workoutMetrics.js';
+import {cleanExerciseNote,mostRecentExerciseNote,nextProgramWorkout,personalRecords} from './workoutMetrics.js';
 import {ExerciseDetail, ExerciseLibrary, FormTips} from './FormTips.jsx';
 import {WorkoutHistory} from './WorkoutHistory.jsx';
+import {ExerciseNoteInput,PreviousExerciseNote} from './ExerciseNote.jsx';
 import {translate} from './locales/index.js';
 
 const languageKey = 'ritim.language.v1';
@@ -161,7 +162,7 @@ function Entries({items, labels, onEdit}) {
   const {t, date, name} = labels;
   if (!items.length) return <div className="panel"><p className="muted">{t('app.noEntriesYet')}</p></div>;
   return sorted(items).map(item => <article className="entry" key={item.id}>
-    <Icon type={item.type}/><div className="info"><strong>{movementName(item,t) || name(item.type)}</strong><p className="muted">{details(item, labels)}</p></div>
+    <Icon type={item.type}/><div className="info"><strong>{movementName(item,t) || name(item.type)}</strong><p className="muted">{details(item, labels)}</p>{item.note && <p className="exercise-note-text">{item.note}</p>}</div>
     <time dateTime={item.date}>{date(item.date,{day:'numeric',month:'short'})}</time>
     <button className="plain" onClick={()=>onEdit(item)}>{t('common.edit')}</button>
   </article>);
@@ -278,7 +279,11 @@ function Editor({type, item, logs, labels, busy, onClose, onSave, onDelete, onEx
         return setError(t('app.thisHabitAlreadyHasAnEntry'));
       }
     }
-    if (kind==='gym') record.sets = sets.map(set=>({kg:Number(set.kg),reps:Number(set.reps)}));
+    if (kind==='gym') {
+      record.sets=sets.map(set=>({kg:Number(set.kg),reps:Number(set.reps)}));
+      const note=cleanExerciseNote(values.get('note'));
+      if(note) record.note=note;
+    }
     if (kind==='book') {
       Object.assign(record,{pages:number('pages'),minutes:number('minutes'),endPage:number('endPage')});
       if (type==='habit') record.topic = String(values.get('topic')||'').trim();
@@ -315,6 +320,7 @@ function Editor({type, item, logs, labels, busy, onClose, onSave, onDelete, onEx
     </select></label>}
     {kind==='gym' && <>
       <FormTips name={entryName} t={t} onDetails={onExerciseDetails}/>
+      <PreviousExerciseNote note={mostRecentExerciseNote(previous.filter(log=>!item || log.date!==item.date || log.created<item.created))} t={t}/>
       {last && <p className="previous">{t('app.lastEntry')} · {setDetails(last.sets, labels)}</p>}
       <fieldset><legend>{t('app.sets')}</legend>{sets.map((set,i)=><div className="set" key={i}>
         <span>{i+1}</span>
@@ -324,6 +330,7 @@ function Editor({type, item, logs, labels, busy, onClose, onSave, onDelete, onEx
       </div>)}</fieldset>
       <div className="actions"><button type="button" className="plain" onClick={()=>setSets(current=>[...current,blankSet()])}>{t('app.addSet')}</button>
         {last && <button type="button" className="plain" onClick={()=>setSets(last.sets)}>{t('app.copyLastSets')}</button>}</div>
+      <ExerciseNoteInput t={t} name="note" defaultValue={item?.note || ''} disabled={busy}/>
     </>}
     {kind==='book' && <>
       <div className="split"><label>{t('app.pagesRead2')}<input name="pages" {...positive} defaultValue={item?.pages || ''}/></label>
@@ -346,14 +353,14 @@ function Editor({type, item, logs, labels, busy, onClose, onSave, onDelete, onEx
 function exportCsv(logs, locale, labels) {
   const {t, name} = labels;
   const columns = ['app.date','app.category','app.name','Set','app.weightKg','common.reps','app.pages2','app.timeMin','app.lastPage','app.distanceKm','app.waterMl','app.done','app.template','app.topic'];
-  const rows = [columns.map(t)];
+  const rows = [[...columns.map(t),t('notes.label')]];
   const decimal = value => value == null ? '' : locale==='tr' ? String(value).replace('.',',') : String(value);
   for (const item of sorted(logs)) {
     const base = [item.date,name(item.type),item.name];
     const habit = item.type==='habit' ? t('app.yes') : '';
     const template = item.template ? name(item.template) : '';
-    if (item.sets) item.sets.forEach((set,i)=>rows.push([...base,i+1,decimal(set.kg),set.reps,'','','','','',habit,template,'']));
-    else rows.push([...base,'','','',item.pages,item.minutes,item.endPage,decimal(item.km),item.ml,habit,template,item.topic]);
+    if (item.sets) item.sets.forEach((set,i)=>rows.push([...base,i+1,decimal(set.kg),set.reps,'','','','','',habit,template,'',i===0?item.note:'']));
+    else rows.push([...base,'','','',item.pages,item.minutes,item.endPage,decimal(item.km),item.ml,habit,template,item.topic,'']);
   }
   const csv = rows.map(row=>row.map(value=>{
     let cell=String(value??'');

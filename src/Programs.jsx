@@ -1,7 +1,8 @@
 import React,{useEffect,useState} from 'react';
-import {bestSet,completedEntries,repeatableSet} from './workoutMetrics.js';
+import {bestSet,completedEntries,mostRecentExerciseNote,repeatableSet} from './workoutMetrics.js';
 import {programTemplates} from './programTemplates.js';
 import {FormTips} from './FormTips.jsx';
+import {ExerciseNoteInput,PreviousExerciseNote} from './ExerciseNote.jsx';
 
 const blank=()=>({kg:'',reps:'',done:false});
 export function makeSession(program, logs, date, keyFor, dayIndex=0) {
@@ -11,15 +12,16 @@ export function makeSession(program, logs, date, keyFor, dayIndex=0) {
     programId:program.id, programDayIndex:dayIndex, date, rest:day.rest,
     restUntil:0,
     exercises:day.exercises.map((name,index)=>{
-      const last=logs.filter(log=>log.type==='gym' && keyFor(log.name)===keyFor(name))
-        .sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created)[0];
+      const previous=logs.filter(log=>log.type==='gym' && log.date<=date && keyFor(log.name)===keyFor(name))
+        .sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created);
+      const last=previous[0];
       const target=day.targets?.[index];
       const sets=target ? Array.from({length:target.sets},(_,setIndex)=>({
         kg:last?.sets[setIndex]?.kg ?? last?.sets.at(-1)?.kg ?? '',
         reps:target.reps,
         done:false,
       })) : last ? last.sets.map(set=>({...set,done:false})) : Array.from({length:3},blank);
-      return {name,sets};
+      return {name,sets,previousNote:mostRecentExerciseNote(previous)};
     }),
   };
 }
@@ -202,6 +204,9 @@ export function ActiveWorkout({labels, session, onChange, onFinish, onCancel, on
   function update(exerciseIndex, transform, other={}) {
     onChange({...session,...other,exercises:session.exercises.map((exercise,i)=>i===exerciseIndex ? {...exercise,sets:transform(exercise.sets)} : exercise)});
   }
+  function updateNote(index,note) {
+    onChange({...session,exercises:session.exercises.map((exercise,i)=>i===index ? {...exercise,note} : exercise)});
+  }
   function repeatSet(index, repeat) {
     setError('');
     const {kg,reps}=repeat.previous;
@@ -218,6 +223,7 @@ export function ActiveWorkout({labels, session, onChange, onFinish, onCancel, on
       return <article className="panel" key={i}>
       <h2>{exercise.name}</h2>
       <FormTips name={exercise.name} t={t} onDetails={onExerciseDetails}/>
+      <PreviousExerciseNote note={exercise.previousNote} t={t}/>
       {exercise.sets.map((set,j)=><div className="set workout-set" key={j}>
         <span>{j+1}</span>
         <input aria-label={exercise.name+' '+t('programs.weightKg')+' '+(j+1)} type="number" min="0" step="any" inputMode="decimal" placeholder="kg" value={set.kg} disabled={set.done || busy} onChange={e=>update(i,sets=>sets.map((entry,k)=>k===j?{...entry,kg:e.target.value}:entry))}/>
@@ -238,6 +244,7 @@ export function ActiveWorkout({labels, session, onChange, onFinish, onCancel, on
         </button>}
         <button className="plain" disabled={busy || exercise.sets.length>=50} onClick={()=>update(i,sets=>[...sets,blank()])}>{t('app.addSet')}</button>
       </div>
+      <ExerciseNoteInput t={t} exercise={exercise.name} value={exercise.note || ''} disabled={busy} onChange={event=>updateNote(i,event.target.value)}/>
     </article>;})}</div>
     {error && <p className="error" role="alert">{error}</p>}
     <p className="muted">{t('programs.completedSetsAreSavedToYour')}</p>

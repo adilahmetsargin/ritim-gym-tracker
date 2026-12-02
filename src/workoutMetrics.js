@@ -1,3 +1,13 @@
+export const exerciseNoteLimit=300;
+
+export function cleanExerciseNote(value) {
+  return typeof value==='string' ? value.trim().slice(0,exerciseNoteLimit) : '';
+}
+
+export function mostRecentExerciseNote(sortedEntries) {
+  return sortedEntries.find(entry=>cleanExerciseNote(entry.note))?.note || '';
+}
+
 export function bestSet(sets) {
   return sets.reduce((best,set)=>!best || beats(set,best) ? set : best,null);
 }
@@ -16,8 +26,10 @@ export function personalRecords(previous, entries, keyFor) {
 export function completedEntries(session, created) {
   return session.exercises.flatMap((exercise,index)=>{
     const sets=exercise.sets.filter(set=>set.done).map(({kg,reps})=>({kg:Number(kg),reps:Number(reps)}));
+    const note=cleanExerciseNote(exercise.note);
+    const noteInfo=note ? {note} : {};
     const programInfo=session.programId ? {programId:session.programId,programDayIndex:session.programDayIndex} : {};
-    return sets.length ? [{...programInfo,id:session.id+'-'+index,sessionId:session.id,sessionTitle:session.title,type:'gym',name:exercise.name,date:session.date,created:created+index,sets}] : [];
+    return sets.length ? [{...programInfo,...noteInfo,id:session.id+'-'+index,sessionId:session.id,sessionTitle:session.title,type:'gym',name:exercise.name,date:session.date,created:created+index,sets}] : [];
   });
 }
 
