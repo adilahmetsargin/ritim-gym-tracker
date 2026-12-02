@@ -17,7 +17,7 @@ export function completedEntries(session, created) {
   return session.exercises.flatMap((exercise,index)=>{
     const sets=exercise.sets.filter(set=>set.done).map(({kg,reps})=>({kg:Number(kg),reps:Number(reps)}));
     const programInfo=session.programId ? {programId:session.programId,programDayIndex:session.programDayIndex} : {};
-    return sets.length ? [{...programInfo,id:session.id+'-'+index,sessionId:session.id,type:'gym',name:exercise.name,date:session.date,created:created+index,sets}] : [];
+    return sets.length ? [{...programInfo,id:session.id+'-'+index,sessionId:session.id,sessionTitle:session.title,type:'gym',name:exercise.name,date:session.date,created:created+index,sets}] : [];
   });
 }
 
@@ -41,4 +41,18 @@ export function repeatableSet(sets) {
   const index=sets.findIndex(set=>!set.done);
   if(index<=0) return null;
   return {index,previous:sets[index-1]};
+}
+
+export function groupWorkoutEntries(entries) {
+  const byWorkout=new Map();
+  for(const entry of entries) {
+    const key=JSON.stringify([entry.date,entry.sessionId || null]);
+    if(!byWorkout.has(key)) byWorkout.set(key,{key,date:entry.date,sessionId:entry.sessionId,created:entry.created,entries:[]});
+    const group=byWorkout.get(key);
+    group.entries.push(entry);
+    group.created=Math.max(group.created,entry.created);
+  }
+  return [...byWorkout.values()]
+    .sort((a,b)=>b.date.localeCompare(a.date) || b.created-a.created)
+    .map(group=>({...group,entries:group.entries.sort((a,b)=>a.created-b.created)}));
 }

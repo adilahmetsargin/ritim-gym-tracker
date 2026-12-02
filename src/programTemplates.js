@@ -10,7 +10,7 @@ function routine(title, movements) {
 export const programTemplates = [
   {
     id:'five-by-five', title:'5×5',
-    note:'Deadlift 1×5, squat sonrası toplam yükü sınırlayan tek çalışma setidir. Isınma setleri buna dahil değildir.|The 1×5 deadlift is one working set to limit fatigue after squats. Warm-up sets are separate.',
+    note:'templates.the15DeadliftIsOne',
     days:[
       routine('5×5 A', [['Squat',5,5],['Bench Press',5,5],['Barbell Row',5,5]]),
       routine('5×5 B', [['Squat',5,5],['Overhead Press',5,5],['Deadlift',1,5]]),
@@ -24,7 +24,7 @@ export const programTemplates = [
     ],
   },
   {
-    id:'full-body', title:'Full Body|Full Body',
+    id:'full-body', title:'templates.fullBody',
     days:[
       routine('Full Body A', [['Squat',3,8],['Bench Press',3,8],['Lat Pulldown',3,10],['Romanian Deadlift',2,10],['Lateral Raise',2,12]]),
       routine('Full Body B', [['Leg Press',3,10],['Overhead Press',3,8],['Barbell Row',3,10],['Leg Curl',2,12],['Calf Raise',2,15]]),

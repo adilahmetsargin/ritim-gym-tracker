@@ -75,3 +75,17 @@ button:disabled{opacity:.55;cursor:default}
 .hero .next-workout{display:grid;gap:3px}
 .next-workout span{font-size:14px}
 .repeat-set{color:var(--accent);font-weight:700}
+.workout-history{display:grid;gap:10px}
+.history-workout{padding:0}
+.history-workout summary{cursor:pointer;display:flex;align-items:center;gap:10px;min-height:64px;padding:12px 15px;list-style:none}
+.history-workout summary::-webkit-details-marker{display:none}
+.history-workout summary::after{content:'+';color:var(--accent);font-size:22px;font-weight:700;line-height:1}
+.history-workout[open] summary::after{content:'−'}
+.history-workout summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:16px}
+.history-workout summary span{flex:1;min-width:0;overflow-wrap:anywhere}
+.history-workout summary small{display:block;margin-top:3px;font-size:14px}
+.history-workout time{color:var(--muted);font-size:14px;text-align:right}
+.history-workout-entries{list-style:none;margin:0;padding:0 15px}
+.history-workout-entries li{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:12px 0}
+.history-workout-entries li div{min-width:0;overflow-wrap:anywhere}
+.history-workout-entries p{margin:4px 0 0;font-size:14px}
