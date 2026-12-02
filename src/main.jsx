@@ -4,6 +4,20 @@ import './style.css';
 
 const storageKey = 'ritim.logs.v1';
 const languageKey = 'ritim.language.v1';
+const profileKey = 'ritim.gym-profile.v1';
+// Re-enable categories here when their tracking screens are ready to return.
+const activeCategories = ['gym'];
+const trainingAims = {
+  strength:'Güçlenmek|Build strength',
+  muscle:'Kas geliştirmek|Build muscle',
+  routine:'Düzenli antrenman yapmak|Train consistently',
+  fitness:'Genel kondisyonu artırmak|Improve fitness',
+};
+const bodyAreas = {
+  full:'Tüm vücut|Full body', legs:'Bacak|Legs', glutes:'Kalça|Glutes',
+  back:'Sırt|Back', chest:'Göğüs|Chest', shoulders:'Omuz|Shoulders',
+  arms:'Kol|Arms', core:'Karın ve gövde|Core',
+};
 const categories = {
   gym: ['Gym', 'Hareket, set, ağırlık, tekrar|Exercise, sets, weight and reps', '#33274c', '#d3bbff', 'M6 7v10m-3-8v6m15-8v10m3-8v6M6 12h12'],
   book: ['Kitap|Reading', 'Sayfa ve okuma süresi|Pages and reading time', '#243d35', '#90e6bd', 'M12 5v15M3 4c4 0 6 0 9 2 3-2 5-2 9-2v14c-4 0-6 0-9 2-3-2-5-2-9-2z'],
@@ -42,7 +56,7 @@ const waterTarget = 2000;
 const goals = [
   {type:'gym', title:'Antrenman günleri|Workout days', target:3, unit:'gün|days',
     measure:items=>new Set(items.map(item=>item.date)).size,
-    praise:'Üç gün antrenman yaptın. Salonda ritmi yakaladın!|Three workout days in the bag. You’re finding your rhythm!'},
+    praise:'Haftalık antrenman hedefini tamamladın. Salonda ritmi yakaladın!|You hit your weekly workout goal. You’re finding your rhythm!'},
   {type:'book', title:'Okunan sayfalar|Pages read', target:50, unit:'sayfa|pages',
     measure:items=>items.reduce((sum,item)=>sum+item.pages,0),
     praise:'Bu hafta 50 sayfa! Birkaç sayfa derken bayağı yol aldın.|50 pages this week! A few pages at a time really added up.'},
@@ -57,21 +71,22 @@ const goals = [
     praise:'Bu hafta üç gün alışkanlığına vakit ayırdın. Helal!|You made time for your habits on three days this week. Nice work!'},
 ];
 
-function goalProgress(logs) {
+function goalProgress(logs, profile) {
   const today = day();
   const dates = week();
-  return goals.map(goal=>{
+  return goals.filter(goal=>activeCategories.includes(goal.type)).map(goal=>{
     const items = logs.filter(item=>item.type===goal.type &&
       (goal.daily ? item.date===today : dates.includes(item.date)));
-    return {...goal, value:goal.measure(items)};
+    return {...goal, target:goal.type==='gym' ? profile.days : goal.target, value:goal.measure(items)};
   });
 }
 
-function Goals({logs,labels}) {
+function Goals({logs,labels,profile}) {
   const {t,number}=labels;
   return <section className="section">
-    <h2>{t('Hedeflerin|Your goals')}</h2>
-    <div className="goal-grid">{goalProgress(logs).map(goal=>{
+    <h2>{t('Haftalık hedefin|Your weekly goal')}</h2>
+    <p className="muted">{t(trainingAims[profile.aim])} · {profile.areas.map(area=>t(bodyAreas[area])).join(', ')}</p>
+    <div className="goal-grid">{goalProgress(logs,profile).map(goal=>{
       const done=goal.value>=goal.target;
       const title=t(goal.title);
       return <article key={goal.type} className={done?'goal goal-done':'goal'}>
@@ -121,7 +136,7 @@ function Entries({items, labels, onEdit}) {
     <button className="plain" onClick={()=>onEdit(item)}>{t('Düzenle|Edit')}</button>
   </article>);
 }
-function Today({logs, labels, onAdd, onEdit}) {
+function Today({logs, labels, onAdd, onEdit, profile}) {
   const {t, date, number, name} = labels;
   const current = day();
   const items = logs.filter(item => item.date===current);
@@ -129,20 +144,21 @@ function Today({logs, labels, onAdd, onEdit}) {
   const last = sorted(logs.filter(item=>item.type==='gym'))[0];
   return <>
     <p className="date">{date(current,{weekday:'long',day:'numeric',month:'long'})}</p>
-    <h1>{t('Bugünkü ritmin|Your rhythm today')}</h1>
-    <p className="muted">{items.length ? number(items.length)+' '+t(items.length===1?'kayıt bugün eklendi.|entry added today.':'kayıt bugün eklendi.|entries added today.') : t('Bugün yaptıklarını tek yerden takip et.|Track what you do today in one place.')}</p>
+    <h1>{t('Antrenman günlüğün|Your workout log')}</h1>
+    <p className="muted">{items.length ? number(items.length)+' '+t(items.length===1?'kayıt bugün eklendi.|entry added today.':'kayıt bugün eklendi.|entries added today.') : t('Bugünkü hareketlerini ve setlerini kaydet.|Log today’s exercises and sets.')}</p>
     <section className="hero"><strong>{t('ANTRENMAN|WORKOUT')}</strong><h2>{t('Gym günlüğü|Gym log')}</h2>
       <p>{last ? t('Son hareketin|Last exercise')+' · '+last.name : t('Hareketlerini ve setlerini kaydet.|Log your exercises and sets.')}</p>
       <button className="primary" onClick={()=>onAdd('gym')}>{t('+ Hareket ekle|+ Add exercise')}</button>
     </section>
-    <section><h2>{t('Kategoriler|Categories')}</h2><div className="grid">
-      {Object.entries(categories).map(([type, [, sub]]) => <article className="card" key={type}>
+    <Goals logs={logs} labels={labels} profile={profile}/>
+    {activeCategories.length>1 && <section><h2>{t('Kategoriler|Categories')}</h2><div className="grid">
+      {activeCategories.map(type=>[type,categories[type]]).map(([type, [, sub]]) => <article className="card" key={type}>
         <Icon type={type}/><div><h3>{name(type)}</h3><p className="muted">{type==='water' && water ? number(water)+' / '+number(waterTarget)+' ml '+t('bugün|today') : t(sub)}</p></div>
         <button className="plus" aria-label={t('Kayıt ekle|Add entry')+' · '+name(type)} onClick={()=>onAdd(type)}>+</button>
       </article>)}
-    </div></section>
+    </div></section>}
     <section className="section"><h2>{t('Bugünkü kayıtlar|Today’s entries')}</h2><Entries items={items} labels={labels} onEdit={onEdit}/></section>
-    <Goals logs={logs} labels={labels}/>
+
   </>;
 }
 function History({logs, labels, onEdit, filters, setFilters}) {
@@ -152,14 +168,14 @@ function History({logs, labels, onEdit, filters, setFilters}) {
   const items = logs.filter(item=>(category==='all'||category===item.type) && (!month||item.date.startsWith(month)) && normalize(item.name||name(item.type)).includes(normalized));
   const dates = week();
   const weekly = logs.filter(item=>item.type===category && dates.includes(item.date));
-  const gym = category==='gym' && normalized ? logs.filter(item=>item.type==='gym' && normalize(item.name)===normalized) : [];
+  const gym = (category==='gym' || activeCategories.length===1) && normalized ? logs.filter(item=>item.type==='gym' && normalize(item.name)===normalized) : [];
   const habits = category==='habit' ? [...new Map(logs.filter(item=>item.type==='habit' && normalize(item.name).includes(normalized)).map(item=>[normalize(item.name),item.name]))] : [];
   return <>
-    <h1>{t('Geçmiş|History')}</h1><p className="muted">{t('Kayıtlarını kategoriye ve aya göre incele.|Browse your entries by category and month.')}</p>
+    <h1>{t('Geçmiş|History')}</h1><p className="muted">{t('Antrenman kayıtlarını aya ve hareket adına göre incele.|Browse your workouts by month and exercise.')}</p>
     <div className="filters">
-      <label>{t('Kategori|Category')}<select value={category} onChange={e=>setFilters({...filters,category:e.target.value})}><option value="all">{t('Tümü|All')}</option>{Object.keys(categories).map(type=><option key={type} value={type}>{name(type)}</option>)}</select></label>
+      {activeCategories.length>1 && <label>{t('Kategori|Category')}<select value={category} onChange={e=>setFilters({...filters,category:e.target.value})}><option value="all">{t('Tümü|All')}</option>{activeCategories.map(type=><option key={type} value={type}>{name(type)}</option>)}</select></label>}
       <label>{t('Ay|Month')}<select value={month} onChange={e=>setFilters({...filters,month:e.target.value})}><option value="">{t('Tüm aylar|All months')}</option>{[...new Set([day().slice(0,7),...logs.map(item=>item.date.slice(0,7))])].sort().reverse().map(value=><option key={value} value={value}>{date(value+'-01',{month:'long',year:'numeric'})}</option>)}</select></label>
-      <label>{t('Ara|Search')}<input type="search" value={query} onChange={e=>setFilters({...filters,query:e.target.value})} placeholder={t('Hareket veya kayıt adı|Exercise or entry name')}/></label>
+      <label>{t('Ara|Search')}<input type="search" value={query} onChange={e=>setFilters({...filters,query:e.target.value})} placeholder={t('Hareket adı|Exercise name')}/></label>
     </div>
     {!!gym.length && <p>{t('En yüksek ağırlık|Heaviest weight')} <strong>{number(Math.max(...gym.flatMap(item=>item.sets.map(set=>set.kg))))} kg</strong> · {gym.length} {t(gym.length===1?'kayıt|entry':'kayıt|entries')}</p>}
     {category==='run' && <p>{t('Bu hafta|This week')} <strong>{number(weekly.reduce((sum,item)=>sum+item.km,0))} km</strong></p>}
@@ -193,11 +209,11 @@ function Editor({type, item, logs, labels, onClose, onSave, onDelete}) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const number = field => Number(values.get(field));
-    const record = {id:item?.id || (crypto.randomUUID?.() || Date.now()+'-'+Math.random()), created:item?.created || Date.now(), type, date, name:entryName.trim()};
+    const record = {id:item?.id || (crypto.randomUUID?.() || Date.now()+'-'+Math.random()), created:item?.created || Date.now(), type, date:String(values.get('date')), name:entryName.trim()};
     if (nameLabel[type] && !record.name) return setError(t('Bir ad gir.|Enter a name.'));
     if (type==='habit') {
       if (kind!=='habit') record.template = kind;
-      if (logs.some(log=>log.type===type && log.id!==record.id && log.date===date && normalize(log.name)===normalize(record.name))) {
+      if (logs.some(log=>log.type===type && log.id!==record.id && log.date===record.date && normalize(log.name)===normalize(record.name))) {
         return setError(t('Bu alışkanlık o gün için zaten kayıtlı. Geçmişten düzenleyebilirsin.|This habit already has an entry for that day. You can edit it in History.'));
       }
     }
@@ -216,7 +232,7 @@ function Editor({type, item, logs, labels, onClose, onSave, onDelete}) {
   }
   return <dialog ref={modal} aria-label={name(type)} onClose={onClose}><form onSubmit={submit}>
     <div className="dialog-head"><h2>{name(type)} · {item?t('Düzenle|Edit'):t('Yeni kayıt|New entry')}</h2><button className="plain" type="button" aria-label={t('Kapat|Close')} onClick={()=>modal.current.close()}>×</button></div>
-    <label>{t('Tarih|Date')}<input type="date" required max={day()} value={date} onChange={e=>setDate(e.target.value)}/></label>
+    <label>{t('Tarih|Date')}<input name="date" type="date" required max={day()} defaultValue={date} onInput={e=>setDate(e.target.value)}/></label>
     {nameLabel[type] && <><label>{t(nameLabel[type])}<input value={entryName} onChange={e=>setName(e.target.value)} required maxLength={120} list="names" placeholder={t(placeholders[type])}/></label>
       <datalist id="names">{suggestions.map(value=><option key={value} value={value}/>)}</datalist></>}
     {type==='habit' && <label>{t('Takip şablonu|Tracking template')}<select value={kind} onChange={e=>{setTemplate(e.target.value);setError('');}}>
@@ -276,15 +292,75 @@ function exportCsv(logs, locale, labels) {
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+function readProfile() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(profileKey) || 'null');
+    if (!saved || !Object.hasOwn(trainingAims,saved.aim) || !Array.isArray(saved.areas) ||
+      !saved.areas.length || saved.areas.some(area=>!Object.hasOwn(bodyAreas,area)) ||
+      !Number.isInteger(saved.days) || saved.days<1 || saved.days>7) return null;
+    return saved;
+  } catch { return null; }
+}
+function TrainingSetup({profile, labels, onSave, onClose}) {
+  const {t} = labels;
+  const [areas,setAreas] = useState(profile?.areas || []);
+  const [error,setError] = useState('');
+  function toggleArea(area) {
+    setAreas(current=>{
+      if (current.includes(area)) return current.filter(value=>value!==area);
+      return area==='full' ? ['full'] : [...current.filter(value=>value!=='full'),area];
+    });
+    setError('');
+  }
+  function submit(event) {
+    event.preventDefault();
+    if (!areas.length) return setError(t('En az bir odak bölgesi seç.|Select at least one focus area.'));
+    const fields = new FormData(event.currentTarget);
+    const optionalNumber = key=>fields.get(key)==='' ? null : Number(fields.get(key));
+    try {
+      onSave({height:optionalNumber('height'),weight:optionalNumber('weight'),
+        aim:fields.get('aim'),days:Number(fields.get('days')),areas});
+    } catch { setError(t('Profil kaydedilemedi. Tarayıcı depolama ayarlarını kontrol et.|Could not save your profile. Check browser storage settings.')); }
+  }
+  return <section className="setup">
+    <h1>{profile?t('Antrenman profilin|Your training profile'):t('Antrenman hedefini belirle|Set your training goal')}</h1>
+    <p className="muted">{t('Haftalık hedefini seç. Ritim ilerlemeni antrenman yaptığın günlere göre takip eder.|Choose a weekly goal. Ritim tracks progress by the days you work out.')}</p>
+    <form className="panel setup-form" onSubmit={submit}>
+      <div className="split">
+        <label>{t('Boy (cm)|Height (cm)')}<input name="height" type="number" min="1" step="any" inputMode="decimal" defaultValue={profile?.height ?? ''} placeholder={t('İsteğe bağlı|Optional')}/></label>
+        <label>{t('Kilo (kg)|Weight (kg)')}<input name="weight" type="number" min="1" step="any" inputMode="decimal" defaultValue={profile?.weight ?? ''} placeholder={t('İsteğe bağlı|Optional')}/></label>
+      </div>
+      <label>{t('Antrenman amacın|Training aim')}<select name="aim" required defaultValue={profile?.aim || ''}>
+        <option value="" disabled>{t('Bir amaç seç|Choose an aim')}</option>
+        {Object.entries(trainingAims).map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}
+      </select></label>
+      <fieldset><legend>{t('Odak bölgelerin|Focus areas')}</legend><div className="focus-areas">
+        {Object.entries(bodyAreas).map(([id,label])=><button type="button" className="plain" key={id} aria-pressed={areas.includes(id)} onClick={()=>toggleArea(id)}>{t(label)}</button>)}
+      </div></fieldset>
+      <label>{t('Haftada kaç gün antrenman yapmayı hedefliyorsun?|How many days a week do you want to work out?')}
+        <select name="days" required defaultValue={profile?.days || ''}>
+          <option value="" disabled>{t('Gün sayısı seç|Choose days per week')}</option>
+          {Array.from({length:7},(_,i)=>i+1).map(days=><option key={days} value={days}>{days} {t(days===1?'gün|day':'gün|days')}</option>)}
+        </select>
+      </label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="primary submit">{profile?t('Profili kaydet|Save profile'):t('Antrenmana başla|Start training')}</button>
+      {profile && <button type="button" className="plain" onClick={onClose}>{t('Vazgeç|Cancel')}</button>}
+    </form>
+  </section>;
+}
+
 function App() {
   const [locale, setLocale] = useState(()=>{
     try { return localStorage.getItem(languageKey)==='en'?'en':'tr'; } catch { return 'tr'; }
   });
   const [data,setData] = useState(readLogs);
   const [view,setView] = useState('today');
+  const [profile,setProfile] = useState(readProfile);
   const [filters,setFilters] = useState({category:'all',month:day().slice(0,7),query:''});
   const [editor,setEditor] = useState(null);
   const [toast,setToast] = useState(null);
+  const gymLogs = data.logs.filter(item=>activeCategories.includes(item.type));
   const labels = useLabels(locale);
   const {t} = labels;
   useEffect(()=>{
@@ -311,8 +387,8 @@ function App() {
     localStorage.setItem(storageKey,JSON.stringify(logs));
     setData({logs,error:false});
     setEditor(null);
-    const after = savedType && goalProgress(logs).find(goal=>goal.type===savedType);
-    const before = after && goalProgress(latest.logs).find(goal=>goal.type===savedType);
+    const after = savedType && goalProgress(logs,profile).find(goal=>goal.type===savedType);
+    const before = after && goalProgress(latest.logs,profile).find(goal=>goal.type===savedType);
     const praise = after && before.value<before.target && after.value>=after.target ? after.praise : null;
     setToast({message,praise});
   }
@@ -320,19 +396,25 @@ function App() {
   return <>
     <header><div className="bar">
       <div className="brand"><span className="logo" aria-hidden="true">∿</span>Ritim</div>
-      <nav aria-label={t('Ana menü|Main menu')}>
+      {profile && <nav aria-label={t('Ana menü|Main menu')}>
         <button className="tab" aria-current={view==='today'?'page':undefined} onClick={()=>setView('today')}>{t('Bugün|Today')}</button>
         <button className="tab" aria-current={view==='history'?'page':undefined} onClick={()=>setView('history')}>{t('Geçmiş|History')}</button>
-      </nav>
+        <button className="tab" aria-current={view==='profile'?'page':undefined} onClick={()=>setView('profile')}>{t('Profil|Profile')}</button>
+      </nav>}
       <div className="toolbar">
         <select className="language" aria-label={t('Dil|Language')} value={locale} onChange={e=>setLocale(e.target.value)}><option value="tr">TR</option><option value="en">EN</option></select>
-        <button className="plain export" aria-label={t('Excel için CSV indir|Download CSV for Excel')} onClick={()=>exportCsv(data.logs,locale,labels)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>{t('CSV indir|Download CSV')}</span></button>
+        {profile && <button className="plain export" aria-label={t('Excel için CSV indir|Download CSV for Excel')} onClick={()=>exportCsv(data.logs,locale,labels)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>{t('CSV indir|Download CSV')}</span></button>}
       </div>
     </div></header>
     <main>
       {data.error && <p className="error">{t('Tarayıcıdaki kayıtlar açılamadı.|Could not read entries from this browser.')}</p>}
-      {view==='today' ? <Today logs={data.logs} labels={labels} onEdit={onEdit} onAdd={type=>setEditor({type})}/> :
-        <History logs={data.logs} labels={labels} onEdit={onEdit} filters={filters} setFilters={setFilters}/>}
+      {(!profile || view==='profile') ? <TrainingSetup profile={profile} labels={labels}
+        onClose={()=>setView('today')} onSave={next=>{
+          localStorage.setItem(profileKey,JSON.stringify(next));
+          setProfile(next);
+          setView('today');
+        }}/> : view==='today' ? <Today logs={gymLogs} labels={labels} profile={profile} onEdit={onEdit} onAdd={type=>setEditor({type})}/> :
+        <History logs={gymLogs} labels={labels} onEdit={onEdit} filters={filters} setFilters={setFilters}/>}
     </main>
     {editor && <Editor {...editor} logs={data.logs} labels={labels} onClose={()=>setEditor(null)}
       onSave={record=>changeLogs(logs=>[...logs.filter(log=>log.id!==record.id),record],'Kayıt kaydedildi.|Entry saved.',record.type)}
