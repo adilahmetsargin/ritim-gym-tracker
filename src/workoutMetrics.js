@@ -1,0 +1,44 @@
+export function bestSet(sets) {
+  return sets.reduce((best,set)=>!best || beats(set,best) ? set : best,null);
+}
+function beats(set,best) {
+  return set.kg>best.kg || (set.kg===best.kg && set.reps>best.reps);
+}
+export function personalRecords(previous, entries, keyFor) {
+  const records=[];
+  for(const entry of entries) {
+    const best=bestSet(entry.sets);
+    const prior=bestSet(previous.filter(item=>item.type==='gym' && keyFor(item.name)===keyFor(entry.name)).flatMap(item=>item.sets));
+    if(prior && beats(best,prior)) records.push({name:entry.name,...best});
+  }
+  return records;
+}
+export function completedEntries(session, created) {
+  return session.exercises.flatMap((exercise,index)=>{
+    const sets=exercise.sets.filter(set=>set.done).map(({kg,reps})=>({kg:Number(kg),reps:Number(reps)}));
+    const programInfo=session.programId ? {programId:session.programId,programDayIndex:session.programDayIndex} : {};
+    return sets.length ? [{...programInfo,id:session.id+'-'+index,sessionId:session.id,type:'gym',name:exercise.name,date:session.date,created:created+index,sets}] : [];
+  });
+}
+
+export function nextProgramWorkout(programs, logs) {
+  if(!programs.length) return null;
+  const byId=new Map(programs.map(program=>[program.id,program]));
+  const last=logs.reduce((latest,entry)=>{
+    if(entry.type!=='gym' || !byId.has(entry.programId)) return latest;
+    if(!latest || entry.date>latest.date || (entry.date===latest.date && entry.created>latest.created)) return entry;
+    return latest;
+  },null);
+  const program=byId.get(last?.programId) || programs[0];
+  const dayCount=program.days?.length || 1;
+  const previousIndex=last?.programDayIndex;
+  const dayIndex=Number.isInteger(previousIndex) && previousIndex>=0 && previousIndex<dayCount
+    ? (previousIndex+1)%dayCount : 0;
+  return {program,dayIndex};
+}
+
+export function repeatableSet(sets) {
+  const index=sets.findIndex(set=>!set.done);
+  if(index<=0) return null;
+  return {index,previous:sets[index-1]};
+}

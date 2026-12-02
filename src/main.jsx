@@ -1,10 +1,17 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
+import {onIdTokenChanged,signOut} from 'firebase/auth';
+import {collection,deleteDoc,doc,getDocs,onSnapshot,setDoc,writeBatch} from 'firebase/firestore';
+import {auth,database} from './firebase.js';
+import {SignIn} from './SignIn.jsx';
+import {readWorkoutCsv} from './importWorkouts.js';
+import {ActiveWorkout, makeSession, Progress, Programs, WorkoutSummary} from './Programs.jsx';
+import {nextProgramWorkout,personalRecords} from './workoutMetrics.js';
+import {ExerciseDetail, ExerciseLibrary, FormTips} from './FormTips.jsx';
 
-const storageKey = 'ritim.logs.v1';
 const languageKey = 'ritim.language.v1';
-const profileKey = 'ritim.gym-profile.v1';
+const themeKey = 'ritim.theme.v1';
 // Re-enable categories here when their tracking screens are ready to return.
 const activeCategories = ['gym'];
 const trainingAims = {
@@ -64,13 +71,6 @@ function movementName(item, t) {
   return preset ? t(exercises[preset]) : item.name;
 }
 const sorted = items => [...items].sort((a, b) => b.date.localeCompare(a.date) || b.created-a.created);
-function readLogs() {
-  try {
-    const logs = JSON.parse(localStorage.getItem(storageKey) || '[]');
-    if (!Array.isArray(logs)) throw Error();
-    return {logs, error:false};
-  } catch { return {logs:[], error:true}; }
-}
 function Icon({type}) {
   const [, , tone, ink, path] = categories[type];
   return <span className="icon" style={{'--tone':tone,'--icon':ink}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={path}/></svg></span>;
@@ -168,19 +168,28 @@ function Entries({items, labels, onEdit}) {
     <button className="plain" onClick={()=>onEdit(item)}>{t('Düzenle|Edit')}</button>
   </article>);
 }
-function Today({logs, labels, onAdd, onEdit, profile}) {
+function Today({logs, labels, onAdd, onEdit, profile, onPrograms, activeSession, nextWorkout, onStart}) {
   const {t, date, number, name} = labels;
   const current = day();
   const items = logs.filter(item => item.date===current);
   const water = items.filter(item=>item.type==='water').reduce((sum,item)=>sum+item.ml,0);
   const last = sorted(logs.filter(item=>item.type==='gym'))[0];
+  const nextName=nextWorkout && (nextWorkout.program.days?.[nextWorkout.dayIndex]?.title || nextWorkout.program.title);
   return <>
     <p className="date">{date(current,{weekday:'long',day:'numeric',month:'long'})}</p>
     <h1>{t('Antrenman günlüğün|Your workout log')}</h1>
     <p className="muted">{items.length ? number(items.length)+' '+t(items.length===1?'kayıt bugün eklendi.|entry added today.':'kayıt bugün eklendi.|entries added today.') : t('Bugünkü hareketlerini ve setlerini kaydet.|Log today’s exercises and sets.')}</p>
     <section className="hero"><strong>{t('ANTRENMAN|WORKOUT')}</strong><h2>{t('Gym günlüğü|Gym log')}</h2>
       <p>{last ? t('Son hareketin|Last exercise')+' · '+movementName(last,t) : t('Hareketlerini ve setlerini kaydet.|Log your exercises and sets.')}</p>
-      <button className="primary" onClick={()=>onAdd('gym')}>{t('+ Hareket ekle|+ Add exercise')}</button>
+      {!activeSession && nextName && <p className="next-workout"><strong>{t('Sıradaki antrenman|Up next')} · {nextName}</strong>
+        {nextName!==nextWorkout.program.title && <span>{nextWorkout.program.title}</span>}</p>}
+      <div className="actions">
+        <button className="primary" onClick={activeSession || !nextWorkout ? onPrograms : ()=>onStart(nextWorkout.program,nextWorkout.dayIndex)}>
+          {activeSession?t('Antrenmana dön|Resume workout'):nextWorkout?t('Antrenmanı başlat|Start workout'):t('Programdan başlat|Start from a program')}
+        </button>
+        {!activeSession && nextWorkout && <button className="plain" onClick={onPrograms}>{t('Başka gün seç|Choose another workout')}</button>}
+        <button className="plain" onClick={()=>onAdd('gym')}>{t('+ Hareket ekle|+ Add exercise')}</button>
+      </div>
     </section>
     <Goals logs={logs} labels={labels} profile={profile}/>
     {activeCategories.length>1 && <section><h2>{t('Kategoriler|Categories')}</h2><div className="grid">
@@ -216,12 +225,13 @@ function History({logs, labels, onEdit, filters, setFilters}) {
       const done = weekly.some(item=>item.date===value && normalize(item.name)===key);
       return <span key={value} className={done?'done':''} aria-label={date(value,{weekday:'long'})+', '+(done?t('tamamlandı|done'):t('kayıt yok|no entry'))}>{date(value,{weekday:'short'})}{done?' ✓':''}</span>;
     })}</div></div>)}
-    <Entries items={items} labels={labels} onEdit={onEdit}/>
+    {category==='all' || category==='gym' ? <Progress logs={logs.filter(item=>item.type==='gym')} labels={labels} keyFor={movementKey} nameFor={item=>movementName(item,t)}/> : null}
+    <section className="section"><Entries items={items} labels={labels} onEdit={onEdit}/></section>
   </>;
 }
 const blankSet = () => ({kg:'', reps:''});
 const positive = {type:'number',min:1,step:1,inputMode:'numeric'};
-function Editor({type, item, logs, labels, onClose, onSave, onDelete}) {
+function Editor({type, item, logs, labels, busy, onClose, onSave, onDelete, onExerciseDetails}) {
   const {t, name} = labels;
   const modal = useRef(null);
   const [entryName, setName] = useState(item?.name || '');
@@ -247,11 +257,16 @@ function Editor({type, item, logs, labels, onClose, onSave, onDelete}) {
   const placeholders = {gym:'Örn. Squat|e.g. Squat', book:'Örn. Kürk Mantolu Madonna|e.g. The Hobbit', habit:'Örn. Dil pratiği|e.g. Language practice'};
   const suggestions = [...new Set(logs.filter(log=>log.type===type && log.name).map(log=>log.name))];
   useEffect(()=>{modal.current.showModal();},[]);
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const number = field => Number(values.get(field));
     const record = {id:item?.id || (crypto.randomUUID?.() || Date.now()+'-'+Math.random()), created:item?.created || Date.now(), type, date:String(values.get('date')), name:entryName.trim()};
+    if (item?.sessionId) record.sessionId=item.sessionId;
+    if (item?.programId) {
+      record.programId=item.programId;
+      record.programDayIndex=item.programDayIndex;
+    }
     if (nameLabel[type] && !record.name) return setError(t('Bir ad gir.|Enter a name.'));
     if (type==='habit') {
       if (kind!=='habit') record.template = kind;
@@ -267,7 +282,7 @@ function Editor({type, item, logs, labels, onClose, onSave, onDelete}) {
     }
     if (kind==='run') Object.assign(record,{km:number('km'),minutes:number('minutes')});
     if (kind==='water') record.ml = number('ml');
-    try { onSave(record); } catch { setError(t('Kayıt saklanamadı. Tarayıcı depolama ayarlarını kontrol et.|Could not save. Check your browser storage settings.')); }
+    try { await onSave(record); } catch { setError(t('Kayıt saklanamadı. Tarayıcı depolama ayarlarını kontrol et.|Could not save. Check your browser storage settings.')); }
   }
   function updateSet(index, field, value) {
     setSets(current=>current.map((set,i)=>i===index?{...set,[field]:value}:set));
@@ -295,6 +310,7 @@ function Editor({type, item, logs, labels, onClose, onSave, onDelete}) {
       {['gym','book','run','water'].map(value=><option key={value} value={value}>{name(value)}</option>)}
     </select></label>}
     {kind==='gym' && <>
+      <FormTips name={entryName} t={t} onDetails={onExerciseDetails}/>
       {last && <p className="previous">{t('Son kayıt|Last entry')} · {setDetails(last.sets, labels)}</p>}
       <fieldset><legend>{t('Setler|Sets')}</legend>{sets.map((set,i)=><div className="set" key={i}>
         <span>{i+1}</span>
@@ -318,8 +334,8 @@ function Editor({type, item, logs, labels, onClose, onSave, onDelete}) {
       <div className="actions"><button type="button" className="plain" onClick={()=>setMl(250)}>{t('Bardak|Glass')} · 250 ml</button><button type="button" className="plain" onClick={()=>setMl(500)}>{t('Şişe|Bottle')} · 500 ml</button></div></>}
     {kind==='habit' && <p className="muted">{t('Kaydedince seçtiğin gün tamamlandı olarak işaretlenir.|Saving marks the selected day as done.')}</p>}
     {error && <p className="error" role="alert">{error}</p>}
-    <button className="primary submit">{t('Kaydet|Save')}</button>
-    {item && <button type="button" className="plain" onClick={()=>{if(window.confirm(t('Bu kayıt silinsin mi?|Delete this entry?'))) {try {onDelete(item.id);} catch {setError(t('Kayıt silinemedi.|Could not delete the entry.'));}}}}>{t('Kaydı sil|Delete entry')}</button>}
+    <button className="primary submit" disabled={busy}>{t('Kaydet|Save')}</button>
+    {item && <button type="button" className="plain" onClick={async()=>{if(window.confirm(t('Bu kayıt silinsin mi?|Delete this entry?'))) {try {await onDelete(item.id);} catch {setError(t('Kayıt silinemedi.|Could not delete the entry.'));}}}}>{t('Kaydı sil|Delete entry')}</button>}
   </form></dialog>;
 }
 
@@ -347,15 +363,6 @@ function exportCsv(logs, locale, labels) {
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-function readProfile() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(profileKey) || 'null');
-    if (!saved || !Object.hasOwn(trainingAims,saved.aim) || !Array.isArray(saved.areas) ||
-      !saved.areas.length || saved.areas.some(area=>!Object.hasOwn(bodyAreas,area)) ||
-      !Number.isInteger(saved.days) || saved.days<1 || saved.days>7) return null;
-    return saved;
-  } catch { return null; }
-}
 function TrainingSetup({profile, labels, onSave, onClose}) {
   const {t} = labels;
   const [areas,setAreas] = useState(profile?.areas || []);
@@ -367,13 +374,13 @@ function TrainingSetup({profile, labels, onSave, onClose}) {
     });
     setError('');
   }
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     if (!areas.length) return setError(t('En az bir odak bölgesi seç.|Select at least one focus area.'));
     const fields = new FormData(event.currentTarget);
     const optionalNumber = key=>fields.get(key)==='' ? null : Number(fields.get(key));
     try {
-      onSave({height:optionalNumber('height'),weight:optionalNumber('weight'),
+      await onSave({height:optionalNumber('height'),weight:optionalNumber('weight'),
         aim:fields.get('aim'),days:Number(fields.get('days')),areas});
     } catch { setError(t('Profil kaydedilemedi. Tarayıcı depolama ayarlarını kontrol et.|Could not save your profile. Check browser storage settings.')); }
   }
@@ -405,78 +412,203 @@ function TrainingSetup({profile, labels, onSave, onClose}) {
   </section>;
 }
 
-function App() {
-  const [locale, setLocale] = useState(()=>{
-    try { return localStorage.getItem(languageKey)==='en'?'en':'tr'; } catch { return 'tr'; }
+function Migration({uid, t}) {
+  const [status,setStatus]=useState(null);
+  const [busy,setBusy]=useState(false);
+  async function upload(event) {
+    const file=event.target.files[0];
+    event.target.value='';
+    if(!file) return;
+    setBusy(true);
+    setStatus(null);
+    try {
+      const records=await readWorkoutCsv(file);
+      if(!records.length) {setStatus('CSV dosyasında Gym kaydı bulunamadı.|No Gym entries found in the CSV.');return;}
+      const workouts=collection(database,'users',uid,'workouts');
+      const existing=new Set((await getDocs(workouts)).docs.map(entry=>entry.id));
+      const pending=records.filter(record=>!existing.has(record.id));
+      for(let i=0;i<pending.length;i+=400) {
+        const batch=writeBatch(database);
+        for(const record of pending.slice(i,i+400)) batch.set(doc(workouts,record.id),record);
+        await batch.commit();
+      }
+      setStatus(pending.length?'Gym kayıtları aktarıldı.|Gym entries imported.':'Bu kayıtlar zaten aktarılmış.|These entries have already been imported.');
+    } catch {
+      setStatus('Aktarım tamamlanamadı. Ritim’den indirdiğin CSV’yi kontrol edip tekrar dene.|Import did not finish. Check your Ritim CSV and try again.');
+    } finally {setBusy(false);}
+  }
+  return <section className="section panel"><h2>{t('Eski Gym kayıtlarını aktar|Import previous Gym entries')}</h2>
+    <label>{t('Eski Ritim sitesinden indirdiğin CSV|CSV downloaded from the previous Ritim site')}<input type="file" accept=".csv,text/csv" onChange={upload} disabled={busy}/></label>
+    {status && <p role="status">{t(status)}</p>}
+  </section>;
+}
+function Dashboard({user, labels, onSignOut}) {
+  const {t}=labels;
+  const uid=user.uid;
+  const [profile,setProfile]=useState(undefined);
+  const [logs,setLogs]=useState(null);
+  const [programs,setPrograms]=useState(null);
+  const draftKey='ritim.workout-draft.v1.'+uid;
+  const [session,setSession]=useState(()=>{
+    try {return JSON.parse(localStorage.getItem(draftKey)||'null');}
+    catch {return null;}
   });
-  const [data,setData] = useState(readLogs);
-  const [view,setView] = useState('today');
-  const [profile,setProfile] = useState(readProfile);
-  const [filters,setFilters] = useState({category:'all',month:day().slice(0,7),query:''});
-  const [editor,setEditor] = useState(null);
-  const [toast,setToast] = useState(null);
-  const gymLogs = data.logs.filter(item=>activeCategories.includes(item.type));
-  const labels = useLabels(locale);
-  const {t} = labels;
+  const [summary,setSummary]=useState(null);
+  const [readError,setReadError]=useState(false);
+  const [view,setView]=useState('today');
+  const [filters,setFilters]=useState({category:'all',month:day().slice(0,7),query:''});
+  const [editor,setEditor]=useState(null);
+  const [exerciseDetail,setExerciseDetail]=useState(null);
+  const [toast,setToast]=useState(null);
+  const [saving,setSaving]=useState(false);
   useEffect(()=>{
-    document.documentElement.lang=locale;
-    document.title='Ritim · '+translate(locale,'Günlük takip|Daily tracker');
-    try { localStorage.setItem(languageKey,locale); } catch {}
-  },[locale]);
+    const profileRef=doc(database,'users',uid);
+    const workouts=collection(profileRef,'workouts');
+    const onError=()=>setReadError(true);
+    const removeProfile=onSnapshot(profileRef,snapshot=>setProfile(snapshot.exists()?snapshot.data():null),onError);
+    const removeLogs=onSnapshot(workouts,snapshot=>setLogs(snapshot.docs.map(entry=>({...entry.data(),id:entry.id}))),onError);
+    const removePrograms=onSnapshot(collection(profileRef,'programs'),snapshot=>{
+      setPrograms(snapshot.docs.map(entry=>({...entry.data(),id:entry.id})).sort((a,b)=>a.title.localeCompare(b.title)));
+    },onError);
+    return ()=>{removeProfile();removeLogs();removePrograms();};
+  },[uid]);
   useEffect(()=>{
-    function refresh(event) {
-      if (event.key===storageKey || event.key===null) setData(readLogs());
-    }
-    window.addEventListener('storage',refresh);
-    return ()=>window.removeEventListener('storage',refresh);
-  },[]);
-  useEffect(()=>{
-    if (!toast) return;
-    const timer=setTimeout(()=>setToast(null),toast.praise?6500:3500);
+    if(!toast) return;
+    const timer=setTimeout(()=>setToast(null),toast.praise || toast.recordSet ? 6500 : 3500);
     return ()=>clearTimeout(timer);
   },[toast]);
-  function changeLogs(update, message, savedType) {
-    const latest = readLogs();
-    if (latest.error) throw Error();
-    const logs = update(latest.logs);
-    localStorage.setItem(storageKey,JSON.stringify(logs));
-    setData({logs,error:false});
-    setEditor(null);
-    const after = savedType && goalProgress(logs,profile).find(goal=>goal.type===savedType);
-    const before = after && goalProgress(latest.logs,profile).find(goal=>goal.type===savedType);
-    const praise = after && before.value<before.target && after.value>=after.target ? after.praise : null;
-    setToast({message,praise});
+  function changeSession(next) {
+    setSession(next);
+    try {
+      if(next) localStorage.setItem(draftKey,JSON.stringify(next));
+      else localStorage.removeItem(draftKey);
+    } catch {}
   }
-  const onEdit = item=>setEditor({type:item.type,item});
+  function reachedGoal(previous, next) {
+    const before=goalProgress(previous,profile).find(goal=>goal.type==='gym');
+    const after=goalProgress(next,profile).find(goal=>goal.type==='gym');
+    return before.value<after.target && after.value>=after.target;
+  }
+  async function finishSession(entries) {
+    const prior=logs.filter(log=>log.sessionId!==session.id);
+    const batch=writeBatch(database);
+    for(const entry of entries) batch.set(doc(database,'users',uid,'workouts',entry.id),entry);
+    const goal=reachedGoal(prior,[...prior,...entries]);
+    const records=personalRecords(prior.filter(log=>log.date<=session.date),entries,movementKey);
+    await batch.commit();
+    setSummary({title:session.title,entries,records,goal});
+    setView('summary');
+    changeSession(null);
+  }
+  async function saveWorkout(record) {
+    if(saving) throw Error();
+    setSaving(true);
+    try {
+      const next=[...logs.filter(log=>log.id!==record.id),record];
+      const recordSet=!editor?.item && personalRecords(logs.filter(log=>log.date<=record.date),[record],movementKey)[0];
+      const praise=reachedGoal(logs,next) ? goals.find(goal=>goal.type==='gym').praise : null;
+      await setDoc(doc(database,'users',uid,'workouts',record.id),record);
+      setEditor(null);
+      setToast({message:'Kayıt kaydedildi.|Entry saved.',praise,recordSet});
+    } finally {setSaving(false);}
+  }
+  async function deleteWorkout(id) {
+    await deleteDoc(doc(database,'users',uid,'workouts',id));
+    setEditor(null);
+    setToast({message:'Kayıt silindi.|Entry deleted.'});
+  }
+  const onEdit=item=>setEditor({type:item.type,item});
+  const enabledLogs=(logs || []).filter(item=>activeCategories.includes(item.type));
+  function startProgram(program,dayIndex=0) {
+    if(!session) changeSession(makeSession(program,enabledLogs,day(),movementKey,dayIndex));
+    setView('session');
+  }
+  const nextWorkout=nextProgramWorkout(programs || [],enabledLogs);
+  return <>
+    <div className="account-bar">
+      {profile && <nav aria-label={t('Ana menü|Main menu')}>
+        <button className="tab" aria-current={view==='today'?'page':undefined} onClick={()=>setView('today')}>{t('Bugün|Today')}</button>
+        <button className="tab" aria-current={['programs','session','summary'].includes(view)?'page':undefined} onClick={()=>setView(session?'session':'programs')}>{t('Programlar|Programs')}</button>
+        <button className="tab" aria-current={view==='history'?'page':undefined} onClick={()=>setView('history')}>{t('Geçmiş|History')}</button>
+        <button className="tab" aria-current={view==='exercises'?'page':undefined} onClick={()=>setView('exercises')}>{t('Hareketler|Exercises')}</button>
+        <button className="tab" aria-current={view==='profile'?'page':undefined} onClick={()=>setView('profile')}>{t('Profil|Profile')}</button>
+      </nav>}
+      {profile && <button className="plain" onClick={()=>exportCsv(logs || [],labels.format==='en-US'?'en':'tr',labels)}>{t('CSV indir|Download CSV')}</button>}
+      <button className="plain" onClick={onSignOut}>{t('Çıkış yap|Sign out')}</button>
+    </div>
+    {readError ? <p className="error" role="alert">{t('Hesap verilerine ulaşılamadı. Sayfayı yenileyip tekrar dene.|Could not access account data. Refresh and try again.')}</p> :
+     profile===undefined || !logs || !programs ? <p role="status">{t('Hesabın yükleniyor…|Loading your account…')}</p> :
+     !profile || view==='profile' ? <>
+       <TrainingSetup profile={profile} labels={labels} onClose={()=>setView('today')} onSave={async next=>{
+         await setDoc(doc(database,'users',uid),next);
+         setProfile(next);
+         setView('today');
+       }}/>
+       {!!profile && <Migration uid={uid} t={t}/>}
+     </> : view==='session' && session ? <ActiveWorkout labels={labels} session={session}
+         onChange={changeSession} onFinish={finishSession} onExerciseDetails={setExerciseDetail} onCancel={()=>{changeSession(null);setView('programs');}}/> :
+       view==='summary' && summary ? <WorkoutSummary labels={labels} summary={summary} onClose={()=>setView('today')}/> :
+       view==='programs' ? <Programs labels={labels} programs={programs} keyFor={movementKey}
+         options={[...new Set([...Object.values(exercises).map(value=>t(value)),...enabledLogs.map(item=>movementName(item,t))])]}
+         onSave={program=>setDoc(doc(database,'users',uid,'programs',program.id),program)}
+         onDelete={id=>deleteDoc(doc(database,'users',uid,'programs',id))}
+         onStart={startProgram}/> :
+       view==='exercises' ? <ExerciseLibrary t={t} format={labels.format} onDetails={setExerciseDetail}/> :
+       view==='history' ? <History logs={enabledLogs} labels={labels} onEdit={onEdit} filters={filters} setFilters={setFilters}/> :
+       <Today logs={enabledLogs} labels={labels} profile={profile} activeSession={session} nextWorkout={nextWorkout} onStart={startProgram} onPrograms={()=>setView(session?'session':'programs')} onEdit={onEdit} onAdd={type=>setEditor({type})}/>}
+    {editor && <Editor {...editor} logs={enabledLogs} labels={labels} busy={saving} onClose={()=>setEditor(null)} onSave={saveWorkout} onDelete={deleteWorkout} onExerciseDetails={setExerciseDetail}/>}
+    {exerciseDetail && <ExerciseDetail name={exerciseDetail} t={t} onClose={()=>setExerciseDetail(null)}/>}
+    <div id="toast" role="status" className={toast?.praise || toast?.recordSet?'celebration':undefined}>
+      {toast && <>
+        {toast.praise && <><strong>{t('✦ Hedefe ulaştın!|✦ Goal reached!')}</strong><span>{t(toast.praise)}</span></>}
+        {toast.recordSet && <><strong>{t('✦ Yeni kişisel rekor!|✦ New personal record!')}</strong><span>{movementName({type:'gym',name:toast.recordSet.name},t)} · {labels.number(toast.recordSet.kg)} kg × {toast.recordSet.reps}</span></>}
+        {!toast.praise && !toast.recordSet && t(toast.message)}
+      </>}
+    </div>
+  </>;
+}
+function App() {
+  const [locale,setLocale]=useState(()=>{
+    try {return localStorage.getItem(languageKey)==='en'?'en':'tr';} catch {return 'tr';}
+  });
+  const [theme,setTheme]=useState(()=>{
+    try {
+      const value=localStorage.getItem(themeKey);
+      return value==='light' || value==='dark' ? value : 'system';
+    } catch {return 'system';}
+  });
+  useEffect(()=>{
+    document.documentElement.dataset.theme=theme;
+    try {localStorage.setItem(themeKey,theme);} catch {}
+  },[theme]);
+  const [session,setSession]=useState(undefined);
+  const [signOutError,setSignOutError]=useState(false);
+  const labels=useLabels(locale);
+  const {t}=labels;
+  useEffect(()=>onIdTokenChanged(auth,user=>setSession(user?{user,verified:user.emailVerified}:null)),[]);
+  useEffect(()=>{
+    document.documentElement.lang=locale;
+    document.title='Ritim · '+translate(locale,'Antrenman günlüğü|Workout log');
+    try {localStorage.setItem(languageKey,locale);} catch {}
+  },[locale]);
   return <>
     <header><div className="bar">
       <div className="brand"><span className="logo" aria-hidden="true">∿</span>Ritim</div>
-      {profile && <nav aria-label={t('Ana menü|Main menu')}>
-        <button className="tab" aria-current={view==='today'?'page':undefined} onClick={()=>setView('today')}>{t('Bugün|Today')}</button>
-        <button className="tab" aria-current={view==='history'?'page':undefined} onClick={()=>setView('history')}>{t('Geçmiş|History')}</button>
-        <button className="tab" aria-current={view==='profile'?'page':undefined} onClick={()=>setView('profile')}>{t('Profil|Profile')}</button>
-      </nav>}
-      <div className="toolbar">
+      <div className="preferences">
+        <select className="theme-select" aria-label={t('Tema|Theme')} value={theme} onChange={e=>setTheme(e.target.value)}>
+          <option value="system">{t('Sistem|System')}</option>
+          <option value="light">{t('Açık|Light')}</option>
+          <option value="dark">{t('Gece|Dark')}</option>
+        </select>
         <select className="language" aria-label={t('Dil|Language')} value={locale} onChange={e=>setLocale(e.target.value)}><option value="tr">TR</option><option value="en">EN</option></select>
-        {profile && <button className="plain export" aria-label={t('Excel için CSV indir|Download CSV for Excel')} onClick={()=>exportCsv(data.logs,locale,labels)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>{t('CSV indir|Download CSV')}</span></button>}
       </div>
     </div></header>
     <main>
-      {data.error && <p className="error">{t('Tarayıcıdaki kayıtlar açılamadı.|Could not read entries from this browser.')}</p>}
-      {(!profile || view==='profile') ? <TrainingSetup profile={profile} labels={labels}
-        onClose={()=>setView('today')} onSave={next=>{
-          localStorage.setItem(profileKey,JSON.stringify(next));
-          setProfile(next);
-          setView('today');
-        }}/> : view==='today' ? <Today logs={gymLogs} labels={labels} profile={profile} onEdit={onEdit} onAdd={type=>setEditor({type})}/> :
-        <History logs={gymLogs} labels={labels} onEdit={onEdit} filters={filters} setFilters={setFilters}/>}
+      {signOutError && <p className="error" role="alert">{t('Çıkış yapılamadı. Tekrar dene.|Could not sign out. Try again.')}</p>}
+      {session===undefined ? <p role="status">{t('Yükleniyor…|Loading…')}</p> :
+       session?.verified ? <Dashboard key={session.user.uid} user={session.user} labels={labels} onSignOut={()=>signOut(auth).catch(()=>setSignOutError(true))}/> :
+       <SignIn t={t} user={session?.user} onVerified={()=>setSession({user:auth.currentUser,verified:true})}/>}
     </main>
-    {editor && <Editor {...editor} logs={data.logs} labels={labels} onClose={()=>setEditor(null)}
-      onSave={record=>changeLogs(logs=>[...logs.filter(log=>log.id!==record.id),record],'Kayıt kaydedildi.|Entry saved.',record.type)}
-      onDelete={id=>changeLogs(logs=>logs.filter(log=>log.id!==id),'Kayıt silindi.|Entry deleted.')}/>}
-    <div id="toast" role="status" className={toast?.praise?'celebration':undefined}>
-      {toast && (toast.praise ? <><strong>{t('✦ Hedefe ulaştın!|✦ Goal reached!')}</strong><span>{t(toast.praise)}</span></> : t(toast.message))}
-    </div>
   </>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
