@@ -10,6 +10,7 @@ import {ActiveWorkout, makeSession, Progress, Programs, WorkoutSummary} from './
 import {cleanExerciseNote,mostRecentExerciseNote,nextProgramWorkout,personalRecords} from './workoutMetrics.js';
 import {ExerciseDetail, ExerciseLibrary, FormTips} from './FormTips.jsx';
 import {WorkoutHistory} from './WorkoutHistory.jsx';
+import {StrengthProgress} from './StrengthProgress.jsx';
 import {ExerciseNoteInput,PreviousExerciseNote} from './ExerciseNote.jsx';
 import {translate} from './locales/index.js';
 
@@ -395,8 +396,9 @@ function TrainingSetup({profile, labels, onSave, onClose}) {
         aim:fields.get('aim'),days:Number(fields.get('days')),areas});
     } catch { setError(t('app.couldNotSaveYourProfileCheck')); }
   }
+  const Heading=profile?'h2':'h1';
   return <section className="setup">
-    <h1>{profile?t('app.yourTrainingProfile'):t('app.setYourTrainingGoal')}</h1>
+    <Heading>{profile?t('app.yourTrainingProfile'):t('app.setYourTrainingGoal')}</Heading>
     <p className="muted">{t('app.chooseAWeeklyGoalRitimTracks')}</p>
     <form className="panel setup-form" onSubmit={submit}>
       <div className="split">
@@ -550,6 +552,7 @@ function Dashboard({user, labels, onSignOut}) {
     {readError ? <p className="error" role="alert">{t('app.couldNotAccessAccountDataRefresh')}</p> :
      profile===undefined || !logs || !programs ? <p role="status">{t('app.loadingYourAccount')}</p> :
      !profile || view==='profile' ? <>
+       {!!profile && <><h1>{t('app.profile')}</h1><StrengthProgress logs={enabledLogs} programs={programs} labels={labels} keyFor={movementKey} nameFor={item=>movementName(item,t)}/></>}
        <TrainingSetup profile={profile} labels={labels} onClose={()=>setView('today')} onSave={async next=>{
          await setDoc(doc(database,'users',uid),next);
          setProfile(next);

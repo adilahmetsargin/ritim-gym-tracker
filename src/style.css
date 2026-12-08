@@ -104,3 +104,23 @@ textarea:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 .previous-workout-heading time{color:var(--muted)}
 .previous-workout-sets ol{margin:8px 0;padding-left:22px}
 .previous-workout-sets li+li{margin-top:3px}
+.strength-progress{margin-bottom:34px}
+.strength-cards{display:grid;gap:10px}
+.strength-card{padding:0}
+.strength-card summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:64px;padding:12px 15px}
+.strength-card summary::-webkit-details-marker{display:none}
+.strength-card summary::after{content:'+';font-size:22px;font-weight:700;color:var(--accent)}
+.strength-card[open] summary::after{content:'−'}
+.strength-card summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:16px}
+.strength-card summary span{flex:1;min-width:0;overflow-wrap:anywhere}
+.strength-card small{display:block;margin-top:4px;font-size:14px}
+.strength-gain{color:var(--accent);font-size:14px}
+.strength-card-detail{padding:14px 15px;border-top:1px solid var(--line)}
+.strength-comparison{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.strength-comparison h4{margin:0 0 4px}
+.strength-comparison ol{margin:6px 0;padding-left:20px}
+.strength-chart button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.strength-chart label{margin-top:12px;max-width:210px}
+.strength-bar{display:block;height:8px;border-radius:10px;background:var(--track);overflow:hidden}
+.strength-bar span{display:block;height:100%;background:var(--accent);border-radius:10px}
+.strength-suggestions{margin:14px 0 0}
