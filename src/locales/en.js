@@ -297,6 +297,7 @@ export default {
   "history.individualExerciseLogs": "Individually logged exercises",
   "history.noEntriesMatchYourFilters": "No workouts match your search.",
   "history.workout": "Workout",
+  "lastWorkout.title": "Sets from your last workout",
   "notes.example": "e.g. Seat at setting 4",
   "notes.forExercise": "{exercise} note",
   "notes.label": "Note",

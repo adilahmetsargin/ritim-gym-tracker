@@ -556,7 +556,7 @@ function Dashboard({user, labels, onSignOut}) {
          setView('today');
        }}/>
        {!!profile && <Migration uid={uid} t={t}/>}
-     </> : view==='session' && session ? <ActiveWorkout labels={labels} session={session}
+     </> : view==='session' && session ? <ActiveWorkout labels={labels} session={session} logs={enabledLogs} keyFor={movementKey}
          onChange={changeSession} onFinish={finishSession} onExerciseDetails={setExerciseDetail} onCancel={()=>{changeSession(null);setView('programs');}}/> :
        view==='summary' && summary ? <WorkoutSummary labels={labels} summary={summary} onClose={()=>setView('today')}/> :
        view==='programs' ? <Programs labels={labels} programs={programs} keyFor={movementKey}

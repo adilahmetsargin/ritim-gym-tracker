@@ -93,3 +93,14 @@ export function suggestWeightIncrease(previous, target) {
 
   return Math.round((weight+increase)*1000)/1000;
 }
+
+export function previousExerciseEntries(logs, name, date, keyFor, sessionId) {
+  const key=keyFor(name);
+  return logs.filter(log=>log.type==='gym' && log.date<=date &&
+    (!sessionId || log.sessionId!==sessionId) && keyFor(log.name)===key)
+    .sort((a,b)=>b.date.localeCompare(a.date) || b.created-a.created);
+}
+
+export function copyWorkoutSets(previousSets) {
+  return previousSets.map(({kg,reps})=>({kg,reps,done:false}));
+}

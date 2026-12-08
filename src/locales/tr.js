@@ -297,6 +297,7 @@ export default {
   "history.individualExerciseLogs": "Tek tek kaydedilen hareketler",
   "history.noEntriesMatchYourFilters": "Bu aramaya uygun antrenman yok.",
   "history.workout": "Antrenman",
+  "lastWorkout.title": "Son antrenmandaki setler",
   "notes.example": "Örn. Koltuk 4. ayarda",
   "notes.forExercise": "{exercise} notu",
   "notes.label": "Not",

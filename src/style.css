@@ -99,3 +99,8 @@ textarea:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 .weight-increase-field{margin-top:10px}
 .weight-suggestion{padding:12px;margin-bottom:12px;border:1px solid var(--highlight-line);border-radius:10px;background:var(--subtle)}
 .weight-suggestion p{margin-bottom:8px}
+.previous-workout-sets{padding:12px;margin-bottom:12px;border:1px solid var(--line);border-radius:10px;background:var(--subtle);font-size:14px}
+.previous-workout-heading{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.previous-workout-heading time{color:var(--muted)}
+.previous-workout-sets ol{margin:8px 0;padding-left:22px}
+.previous-workout-sets li+li{margin-top:3px}
