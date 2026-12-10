@@ -104,3 +104,9 @@ export function previousExerciseEntries(logs, name, date, keyFor, sessionId) {
 export function copyWorkoutSets(previousSets) {
   return previousSets.map(({kg,reps})=>({kg,reps,done:false}));
 }
+
+export function previousProgramDayEntry(previous, session) {
+  if(!session.programId) return undefined;
+  return previous.find(entry=>entry.programId===session.programId &&
+    (entry.programDayIndex ?? 0)===(session.programDayIndex ?? 0));
+}

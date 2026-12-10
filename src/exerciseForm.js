@@ -79,6 +79,22 @@ export const exerciseForm = {
     'guide.facePull.setup',
     'guide.facePull.movement',
   ],
+  'Hip Adduction': ['guide.hipAdduction.setup', 'guide.hipAdduction.movement'],
+  'Hip Abduction': ['guide.hipAbduction.setup', 'guide.hipAbduction.movement'],
+  'Machine Chest Press': ['guide.machineChestPress.setup', 'guide.machineChestPress.movement'],
+  'Plate-Loaded Bench Press': ['guide.plateLoadedBenchPress.setup', 'guide.plateLoadedBenchPress.movement'],
+  'Hack Squat': ['guide.hackSquat.setup', 'guide.hackSquat.movement'],
+  'Seated Calf Raise': ['guide.seatedCalfRaise.setup', 'guide.seatedCalfRaise.movement'],
+  'Seated Cable Row': ['guide.seatedCableRow.setup', 'guide.seatedCableRow.movement'],
+  'Pec Deck': ['guide.pecDeck.setup', 'guide.pecDeck.movement'],
+  'Reverse Pec Deck': ['guide.reversePecDeck.setup', 'guide.reversePecDeck.movement'],
+  'Machine Shoulder Press': ['guide.machineShoulderPress.setup', 'guide.machineShoulderPress.movement'],
+  'Assisted Pull-up': ['guide.assistedPullUp.setup', 'guide.assistedPullUp.movement'],
+  'Smith Machine Bench Press': ['guide.smithMachineBenchPress.setup', 'guide.smithMachineBenchPress.movement'],
+  'Smith Machine Squat': ['guide.smithMachineSquat.setup', 'guide.smithMachineSquat.movement'],
+  'Ab Crunch Machine': ['guide.abCrunchMachine.setup', 'guide.abCrunchMachine.movement'],
+  'Cable Fly': ['guide.cableFly.setup', 'guide.cableFly.movement'],
+  'Cable Kickback': ['guide.cableKickback.setup', 'guide.cableKickback.movement'],
 };
 const normalizeFormName = name => name.trim().toLocaleLowerCase('en').replace(/[‐‑–—-]/g,' ').replace(/\s+/g,' ');
 const aliases = new Map(Object.keys(exerciseForm).map(name=>[normalizeFormName(name),name]));
@@ -110,7 +126,45 @@ export const exerciseDetails = {
   'Calf Raise': ['guide.calfRaise.area', 'guide.calfRaise.check', 'guide.calfRaise.mistake'],
   'Incline Dumbbell Press': ['guide.inclineDumbbellPress.area', 'guide.inclineDumbbellPress.check', 'guide.inclineDumbbellPress.mistake'],
   'Face Pull': ['guide.facePull.area', 'guide.facePull.check', 'guide.facePull.mistake'],
+  'Hip Adduction': ['guide.hipAdduction.area', 'guide.hipAdduction.check', 'guide.hipAdduction.mistake'],
+  'Hip Abduction': ['guide.hipAbduction.area', 'guide.hipAbduction.check', 'guide.hipAbduction.mistake'],
+  'Machine Chest Press': ['guide.machineChestPress.area', 'guide.machineChestPress.check', 'guide.machineChestPress.mistake'],
+  'Plate-Loaded Bench Press': ['guide.plateLoadedBenchPress.area', 'guide.plateLoadedBenchPress.check', 'guide.plateLoadedBenchPress.mistake'],
+  'Hack Squat': ['guide.hackSquat.area', 'guide.hackSquat.check', 'guide.hackSquat.mistake'],
+  'Seated Calf Raise': ['guide.seatedCalfRaise.area', 'guide.seatedCalfRaise.check', 'guide.seatedCalfRaise.mistake'],
+  'Seated Cable Row': ['guide.seatedCableRow.area', 'guide.seatedCableRow.check', 'guide.seatedCableRow.mistake'],
+  'Pec Deck': ['guide.pecDeck.area', 'guide.pecDeck.check', 'guide.pecDeck.mistake'],
+  'Reverse Pec Deck': ['guide.reversePecDeck.area', 'guide.reversePecDeck.check', 'guide.reversePecDeck.mistake'],
+  'Machine Shoulder Press': ['guide.machineShoulderPress.area', 'guide.machineShoulderPress.check', 'guide.machineShoulderPress.mistake'],
+  'Assisted Pull-up': ['guide.assistedPullUp.area', 'guide.assistedPullUp.check', 'guide.assistedPullUp.mistake'],
+  'Smith Machine Bench Press': ['guide.smithMachineBenchPress.area', 'guide.smithMachineBenchPress.check', 'guide.smithMachineBenchPress.mistake'],
+  'Smith Machine Squat': ['guide.smithMachineSquat.area', 'guide.smithMachineSquat.check', 'guide.smithMachineSquat.mistake'],
+  'Ab Crunch Machine': ['guide.abCrunchMachine.area', 'guide.abCrunchMachine.check', 'guide.abCrunchMachine.mistake'],
+  'Cable Fly': ['guide.cableFly.area', 'guide.cableFly.check', 'guide.cableFly.mistake'],
+  'Cable Kickback': ['guide.cableKickback.area', 'guide.cableKickback.check', 'guide.cableKickback.mistake'],
 };
+
+const machineAliases = [
+  ['Hip Adduction', ["Hip", "Hip Adductor", "Inner Thigh", "Inner Thigh Machine", "Hip Adductor Machine"]],
+  ['Hip Abduction', ["Hip Abductor", "Outer Thigh", "Outer Thigh Machine", "Hip Abductor Machine"]],
+  ['Machine Chest Press', ["Chest Press", "Seated Chest Press"]],
+  ['Plate-Loaded Bench Press', ["Supine Bench Press", "Magnum Supine Bench Press"]],
+  ['Hack Squat', ["Hack Squat Machine", "Magnum Hack Squat"]],
+  ['Seated Calf Raise', ["Seated Calf Machine", "Seated Calf"]],
+  ['Seated Cable Row', ["Seated Row", "Seated Low Row", "Cable Row", "Low Row"]],
+  ['Pec Deck', ["Pec Fly", "Pec Deck Fly", "Chest Fly Machine", "Machine Chest Fly", "Machine Fly"]],
+  ['Reverse Pec Deck', ["Rear Delt Fly", "Reverse Fly Machine", "Rear Delt Machine"]],
+  ['Machine Shoulder Press', ["Shoulder Press Machine", "Seated Shoulder Press"]],
+  ['Assisted Pull-up', ["Assisted Pullup", "Assisted Chin Up Machine", "Assisted Pull-up Machine"]],
+  ['Smith Machine Bench Press', ["Smith Bench Press", "Smith Bench"]],
+  ['Smith Machine Squat', ["Smith Squat"]],
+  ['Ab Crunch Machine', ["Ab Machine", "Ab Crunch", "Abdominal Crunch Machine"]],
+  ['Cable Fly', ["Cable Crossover", "Cable Chest Fly"]],
+  ['Cable Kickback', ["Glute Kickback", "Cable Glute Kickback", "Cable Hip Extension"]],
+];
+for(const [name,labels] of machineAliases) {
+  for(const label of labels) aliases.set(normalizeFormName(label),name);
+}
 
 export function findExercise(name='') {
   return aliases.get(normalizeFormName(name));

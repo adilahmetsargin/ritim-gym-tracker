@@ -9,6 +9,7 @@ import {readWorkoutCsv} from './importWorkouts.js';
 import {ActiveWorkout, makeSession, Progress, Programs, WorkoutSummary} from './Programs.jsx';
 import {cleanExerciseNote,mostRecentExerciseNote,nextProgramWorkout,personalRecords} from './workoutMetrics.js';
 import {ExerciseDetail, ExerciseLibrary, FormTips} from './FormTips.jsx';
+import {exerciseDetails,findExercise} from './exerciseForm.js';
 import {WorkoutHistory} from './WorkoutHistory.jsx';
 import {StrengthProgress} from './StrengthProgress.jsx';
 import {ExerciseNoteInput,PreviousExerciseNote} from './ExerciseNote.jsx';
@@ -58,9 +59,15 @@ const exercises = {
   triceps:'Triceps Pushdown',
   calf:'Calf Raise',
 };
+const registeredExerciseNames=new Set(Object.values(exercises).map(label=>translate('en',label)));
+for(const name of Object.keys(exerciseDetails)) {
+  if(!registeredExerciseNames.has(name)) exercises[name]=name;
+}
 function exerciseId(name) {
   const search = normalize(name);
-  return Object.keys(exercises).find(id=>['tr','en'].some(locale=>normalize(translate(locale,exercises[id]))===search));
+  const guide=findExercise(name);
+  return Object.keys(exercises).find(id=>['tr','en'].some(locale=>normalize(translate(locale,exercises[id]))===search) ||
+    (guide && translate('en',exercises[id])===guide));
 }
 function movementKey(name) {
   const preset = exerciseId(name);
@@ -68,7 +75,8 @@ function movementKey(name) {
 }
 function movementName(item, t) {
   const preset = item.type==='gym' && exerciseId(item.name || '');
-  return preset ? t(exercises[preset]) : item.name;
+  const label=preset && exercises[preset];
+  return label?.startsWith('app.') ? t(label) : item.name;
 }
 const sorted = items => [...items].sort((a, b) => b.date.localeCompare(a.date) || b.created-a.created);
 function Icon({type}) {
@@ -236,7 +244,7 @@ function History({logs, programs, labels, onEdit, filters, setFilters}) {
 }
 const blankSet = () => ({kg:'', reps:''});
 const positive = {type:'number',min:1,step:1,inputMode:'numeric'};
-function Editor({type, item, logs, labels, busy, onClose, onSave, onDelete, onExerciseDetails}) {
+function Editor({type, item, logs, labels, busy, onClose, onSave, onDelete, onExerciseDetails, descriptionFor}) {
   const {t, name} = labels;
   const modal = useRef(null);
   const [entryName, setName] = useState(item?.name || '');
@@ -320,7 +328,7 @@ function Editor({type, item, logs, labels, busy, onClose, onSave, onDelete, onEx
       {['gym','book','run','water'].map(value=><option key={value} value={value}>{name(value)}</option>)}
     </select></label>}
     {kind==='gym' && <>
-      <FormTips name={entryName} t={t} onDetails={onExerciseDetails}/>
+      <FormTips name={entryName} t={t} onDetails={onExerciseDetails} custom={descriptionFor(entryName)}/>
       <PreviousExerciseNote note={mostRecentExerciseNote(previous.filter(log=>!item || log.date!==item.date || log.created<item.created))} t={t}/>
       {last && <p className="previous">{t('app.lastEntry')} · {setDetails(last.sets, labels)}</p>}
       <fieldset><legend>{t('app.sets')}</legend>{sets.map((set,i)=><div className="set" key={i}>
@@ -537,6 +545,9 @@ function Dashboard({user, labels, onSignOut}) {
     setView('session');
   }
   const nextWorkout=nextProgramWorkout(programs || [],enabledLogs);
+  const descriptionFor=name=>profile?.exerciseDescriptions?.[movementKey(name)] || '';
+  const customNames=[...new Map(enabledLogs.filter(item=>item.type==='gym' && item.name && !findExercise(item.name) && !exerciseId(item.name))
+    .map(item=>[movementKey(item.name),item.name])).values()];
   return <>
     <div className="account-bar">
       {profile && <nav aria-label={t('app.mainMenu')}>
@@ -554,24 +565,27 @@ function Dashboard({user, labels, onSignOut}) {
      !profile || view==='profile' ? <>
        {!!profile && <><h1>{t('app.profile')}</h1><StrengthProgress logs={enabledLogs} programs={programs} labels={labels} keyFor={movementKey} nameFor={item=>movementName(item,t)}/></>}
        <TrainingSetup profile={profile} labels={labels} onClose={()=>setView('today')} onSave={async next=>{
-         await setDoc(doc(database,'users',uid),next);
-         setProfile(next);
+         await setDoc(doc(database,'users',uid),next,{merge:true});
+         setProfile(current=>({...current,...next}));
          setView('today');
        }}/>
        {!!profile && <Migration uid={uid} t={t}/>}
      </> : view==='session' && session ? <ActiveWorkout labels={labels} session={session} logs={enabledLogs} keyFor={movementKey}
-         onChange={changeSession} onFinish={finishSession} onExerciseDetails={setExerciseDetail} onCancel={()=>{changeSession(null);setView('programs');}}/> :
+         onChange={changeSession} onFinish={finishSession} onExerciseDetails={setExerciseDetail} descriptionFor={descriptionFor} onCancel={()=>{changeSession(null);setView('programs');}}/> :
        view==='summary' && summary ? <WorkoutSummary labels={labels} summary={summary} onClose={()=>setView('today')}/> :
        view==='programs' ? <Programs labels={labels} programs={programs} keyFor={movementKey}
          options={[...new Set([...Object.values(exercises).map(value=>t(value)),...enabledLogs.map(item=>movementName(item,t))])]}
          onSave={program=>setDoc(doc(database,'users',uid,'programs',program.id),program)}
          onDelete={id=>deleteDoc(doc(database,'users',uid,'programs',id))}
          onStart={startProgram}/> :
-       view==='exercises' ? <ExerciseLibrary t={t} format={labels.format} onDetails={setExerciseDetail}/> :
+       view==='exercises' ? <ExerciseLibrary t={t} format={labels.format} onDetails={setExerciseDetail} customNames={customNames}/> :
        view==='history' ? <History logs={enabledLogs} programs={programs} labels={labels} onEdit={onEdit} filters={filters} setFilters={setFilters}/> :
        <Today logs={enabledLogs} labels={labels} profile={profile} activeSession={session} nextWorkout={nextWorkout} onStart={startProgram} onPrograms={()=>setView(session?'session':'programs')} onEdit={onEdit} onAdd={type=>setEditor({type})}/>}
-    {editor && <Editor {...editor} logs={enabledLogs} labels={labels} busy={saving} onClose={()=>setEditor(null)} onSave={saveWorkout} onDelete={deleteWorkout} onExerciseDetails={setExerciseDetail}/>}
-    {exerciseDetail && <ExerciseDetail name={exerciseDetail} t={t} onClose={()=>setExerciseDetail(null)}/>}
+    {editor && <Editor {...editor} logs={enabledLogs} labels={labels} busy={saving} onClose={()=>setEditor(null)} onSave={saveWorkout} onDelete={deleteWorkout} onExerciseDetails={setExerciseDetail} descriptionFor={descriptionFor}/>}
+    {exerciseDetail && <ExerciseDetail name={exerciseDetail} t={t} onClose={()=>setExerciseDetail(null)}
+      custom={descriptionFor(exerciseDetail)} onSaveCustom={description=>setDoc(doc(database,'users',uid),{
+        exerciseDescriptions:{[movementKey(exerciseDetail)]:description},
+      },{merge:true})}/>}
     <div id="toast" role="status" className={toast?.praise || toast?.recordSet?'celebration':undefined}>
       {toast && <>
         {toast.praise && <><strong>{t('app.goalReached')}</strong><span>{t(toast.praise)}</span></>}

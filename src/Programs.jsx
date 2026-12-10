@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react';
-import {bestSet,completedEntries,copyWorkoutSets,defaultWeightIncrease,mostRecentExerciseNote,previousExerciseEntries,repeatableSet,suggestWeightIncrease} from './workoutMetrics.js';
+import {bestSet,completedEntries,copyWorkoutSets,defaultWeightIncrease,mostRecentExerciseNote,previousExerciseEntries,previousProgramDayEntry,repeatableSet,suggestWeightIncrease} from './workoutMetrics.js';
 import {programTemplates} from './programTemplates.js';
 import {FormTips} from './FormTips.jsx';
 import {ExerciseNoteInput,PreviousExerciseNote} from './ExerciseNote.jsx';
@@ -207,8 +207,21 @@ function RestTimer({until, t, onStop}) {
     <button className="plain" onClick={onStop}>{seconds?t('programs.skip'):t('programs.dismiss')}</button>
   </div>;
 }
-export function ActiveWorkout({labels, session, logs, keyFor, onChange, onFinish, onCancel, onExerciseDetails}) {
+function PreviousSets({entry,title,labels,onCopy,busy}) {
   const {t,date,number}=labels;
+  return <div className="previous-workout-sets">
+    <div className="previous-workout-heading">
+      <strong>{title}</strong>
+      <time dateTime={entry.date}>{date(entry.date,{day:'numeric',month:'short',year:'numeric'})}</time>
+    </div>
+    <p className="previous-workout-count">{number(entry.sets.length)} {t(entry.sets.length===1?'set':'programs.sets2')}</p>
+    <ol>{entry.sets.map((set,index)=><li key={index}>{number(set.kg)} kg × {number(set.reps)}</li>)}</ol>
+    {onCopy && <button type="button" className="plain" disabled={busy} onClick={onCopy}>{t('app.copyLastSets')}</button>}
+  </div>;
+}
+
+export function ActiveWorkout({labels, session, logs, keyFor, onChange, onFinish, onCancel, onExerciseDetails, descriptionFor}) {
+  const {t}=labels;
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   function updateExercise(index, transform, sessionChanges={}) {
@@ -241,21 +254,17 @@ export function ActiveWorkout({labels, session, logs, keyFor, onChange, onFinish
     <div className="workout-moves">{session.exercises.map((exercise,i)=>{
       const repeat=repeatableSet(exercise.sets);
       const started=exercise.sets.some(set=>set.done);
-      const last=previousExerciseEntries(logs,exercise.name,session.date,keyFor,session.id)[0];
+      const previous=previousExerciseEntries(logs,exercise.name,session.date,keyFor,session.id);
+      const sameDay=previousProgramDayEntry(previous,session);
+      const latest=previous[0];
+      const reference=sameDay || latest;
       return <article className="panel" key={i}>
       <h2>{exercise.name}</h2>
-      <FormTips name={exercise.name} t={t} onDetails={onExerciseDetails}/>
+      {reference && <PreviousSets entry={reference} title={t(sameDay?'lastWorkout.sameProgramDay':'lastWorkout.title')} labels={labels} busy={busy}
+        onCopy={!started ? ()=>updateExercise(i,current=>({...current,sets:copyWorkoutSets(reference.sets),suggestedWeight:null})) : undefined}/>}
+      {sameDay && latest!==sameDay && <PreviousSets entry={latest} title={t('lastWorkout.latestOverall')} labels={labels}/>}
+      <FormTips name={exercise.name} t={t} onDetails={onExerciseDetails} custom={descriptionFor?.(exercise.name)}/>
       <PreviousExerciseNote note={exercise.previousNote} t={t}/>
-      {last && <div className="previous-workout-sets">
-        <div className="previous-workout-heading">
-          <strong>{t('lastWorkout.title')}</strong>
-          <time dateTime={last.date}>{date(last.date,{day:'numeric',month:'short',year:'numeric'})}</time>
-        </div>
-        <ol>{last.sets.map((set,index)=><li key={index}>{number(set.kg)} kg × {number(set.reps)}</li>)}</ol>
-        {!started && <button type="button" className="plain" disabled={busy} onClick={()=>updateExercise(i,current=>({
-          ...current,sets:copyWorkoutSets(last.sets),suggestedWeight:null,
-        }))}>{t('app.copyLastSets')}</button>}
-      </div>}
       {Number.isFinite(exercise.suggestedWeight) && !started && <div className="weight-suggestion">
         <p><strong>{t('progression.tryWeight',{weight:labels.number(exercise.suggestedWeight)})}</strong></p>
         <p className="muted">{t('progression.targetMetTwice')}</p>
