@@ -2,7 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
 import {onIdTokenChanged,signOut} from 'firebase/auth';
-import {collection,deleteDoc,doc,getDocs,onSnapshot,setDoc,writeBatch} from 'firebase/firestore';
+import {collection,deleteDoc,doc,FieldPath,getDocs,onSnapshot,setDoc,updateDoc,writeBatch} from 'firebase/firestore';
 import {auth,database} from './firebase.js';
 import {SignIn} from './SignIn.jsx';
 import {readWorkoutCsv} from './importWorkouts.js';
@@ -12,6 +12,7 @@ import {ExerciseDetail, ExerciseLibrary, FormTips} from './FormTips.jsx';
 import {exerciseDetails,findExercise} from './exerciseForm.js';
 import {WorkoutHistory} from './WorkoutHistory.jsx';
 import {StrengthProgress} from './StrengthProgress.jsx';
+import {BodyMeasurements} from './BodyMeasurements.jsx';
 import {ExerciseNoteInput,PreviousExerciseNote} from './ExerciseNote.jsx';
 import {translate} from './locales/index.js';
 
@@ -563,7 +564,12 @@ function Dashboard({user, labels, onSignOut}) {
     {readError ? <p className="error" role="alert">{t('app.couldNotAccessAccountDataRefresh')}</p> :
      profile===undefined || !logs || !programs ? <p role="status">{t('app.loadingYourAccount')}</p> :
      !profile || view==='profile' ? <>
-       {!!profile && <><h1>{t('app.profile')}</h1><StrengthProgress logs={enabledLogs} programs={programs} labels={labels} keyFor={movementKey} nameFor={item=>movementName(item,t)}/></>}
+       {!!profile && <>
+         <h1>{t('app.profile')}</h1>
+         <BodyMeasurements measurements={profile.measurements} today={day()} labels={labels}
+           onSave={(date,measurement)=>updateDoc(doc(database,'users',uid),new FieldPath('measurements',date),measurement)}/>
+         <StrengthProgress logs={enabledLogs} programs={programs} labels={labels} keyFor={movementKey} nameFor={item=>movementName(item,t)}/>
+       </>}
        <TrainingSetup profile={profile} labels={labels} onClose={()=>setView('today')} onSave={async next=>{
          await setDoc(doc(database,'users',uid),next,{merge:true});
          setProfile(current=>({...current,...next}));

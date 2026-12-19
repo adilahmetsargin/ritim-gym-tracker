@@ -126,3 +126,24 @@ textarea:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 .strength-suggestions{margin:14px 0 0}
 
 .previous-workout-count{margin:5px 0 0;color:var(--muted)}
+.measurement-latest{display:grid;gap:4px;padding:10px 12px;background:var(--subtle);border-radius:10px}
+.measurement-latest span{font-size:14px;color:var(--muted)}
+.measurement-form{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));align-items:end}
+.measurement-form p{grid-column:1/-1;margin:0}
+.measurement-history{list-style:none;padding:0;margin:14px 0 0}
+.measurement-history li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.measurement-history time{color:var(--muted)}
+.measurement-history button{margin-inline-start:auto}
+.measurement-charts{margin-top:24px}
+.measurement-chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:12px}
+.measurement-chart{margin:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--subtle)}
+.measurement-chart figcaption{font-weight:700;margin-bottom:12px}
+.measurement-chart p{margin:0}
+.measurement-chart-content{display:flex;gap:5px}
+.measurement-axis{display:flex;flex-direction:column;justify-content:space-between;height:105px;padding-top:6px;font-size:11px;color:var(--muted)}
+.measurement-bars{display:flex;flex:1;min-width:0;list-style:none;margin:0;padding:0}
+.measurement-bars li{flex:1;min-width:0;display:grid;justify-items:center;text-align:center;font-size:clamp(9px,2.6vw,12px);color:var(--muted)}
+.measurement-bar-slot{width:100%;height:106px;display:flex;justify-content:center;align-items:end;border-bottom:1px solid var(--line);padding-top:15px}
+.measurement-bar{position:relative;width:min(17px,65%);border-radius:4px 4px 0 0;background:var(--accent)}
+.measurement-bar span{position:absolute;inset:auto auto 100% 50%;transform:translateX(-50%);color:var(--ink);font-weight:700;white-space:nowrap}
+.measurement-bars time{padding-top:4px;white-space:nowrap}
